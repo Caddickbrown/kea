@@ -613,10 +613,10 @@ async fn library_schedule(State(state): AppStateRef, uri: Uri, headers: HeaderMa
     let Some(mut meta) = state.library.read_meta(path.as_deref()) else {
         return error(StatusCode::BAD_REQUEST, "No recheck data found for that folder.");
     };
-    if days != 0 && days != 7 && days != 30 {
+    if ![0, 1, 7, 30].contains(&days) {
         return error(
             StatusCode::BAD_REQUEST,
-            "intervalDays must be 0 (off), 7 (weekly) or 30 (monthly).",
+            "intervalDays must be 0 (off), 1 (daily), 7 (weekly) or 30 (monthly).",
         );
     }
     meta.recheck_interval_days = days;
@@ -646,21 +646,123 @@ async fn library_merge(State(state): AppStateRef, uri: Uri) -> Response {
         end: None,
         comic_folders: meta.comic_folders,
         chapter_folders: false,
+        recheck: false,
     }))
 }
 
 async fn library_recheck(State(state): AppStateRef, uri: Uri) -> Response {
-    let Some(meta) = state.library.read_meta(path_param(&uri).as_deref()) else {
+    let path = path_param(&uri);
+    let Some(meta) = state.library.read_meta(path.as_deref()) else {
         return error(StatusCode::BAD_REQUEST, "No recheck data found for that folder.");
     };
-    submit_response(state.queue.submit(JobRequest {
-        urls: vec![meta.url],
-        format: Some(meta.format),
-        start: meta.last_chapter + 1,
-        end: None,
-        comic_folders: meta.comic_folders,
-        chapter_folders: meta.chapter_folders,
-    }))
+    let relative = state
+        .library
+        .resolve(path.as_deref())
+        .map(|full| netpath::relative_path(state.library.root(), &full))
+        .unwrap_or_default();
+    submit_response(
+        state
+            .queue
+            .queue_recheck(&state.library, &relative, meta, NetTime::now()),
+    )
+}
+
+/// Queues a check for new chapters of every top-level comic that knows its link.
+async fn library_recheck_all(State(state): AppStateRef) -> Response {
+    let (queued, skipped) = state.queue.recheck_all(&state.library);
+    if queued.is_empty() && skipped.is_empty() {
+        return error(
+            StatusCode::BAD_REQUEST,
+            "Nothing to check: no comic here knows its link yet. Open a comic folder and link it to its page first.",
+        );
+    }
+    if queued.is_empty() {
+        let full = skipped.iter().any(|(_, e)| matches!(e, SubmitError::Full(_)));
+        let (_, first) = &skipped[0];
+        let m = match first {
+            SubmitError::Invalid(m) | SubmitError::Full(m) => m.clone(),
+        };
+        let status = if full {
+            StatusCode::SERVICE_UNAVAILABLE
+        } else {
+            StatusCode::BAD_REQUEST
+        };
+        return error(status, &format!("Could not queue any checks. {m}"));
+    }
+    let skipped: Vec<_> = skipped
+        .iter()
+        .map(|(path, e)| {
+            let m = match e {
+                SubmitError::Invalid(m) | SubmitError::Full(m) => m,
+            };
+            json!({ "path": path, "error": m })
+        })
+        .collect();
+    let ids: Vec<&str> = queued.iter().map(|v| v.id.as_str()).collect();
+    ok(&json!({ "ok": true, "queued": queued.len(), "jobIds": ids, "skipped": skipped }))
+}
+
+/// What linking a folder without meta to its page would write. Writes nothing.
+async fn library_link_preview(State(state): AppStateRef, uri: Uri) -> Response {
+    match state.library.link_preview(path_param(&uri).as_deref()) {
+        Ok(mut preview) => {
+            preview.suggested_url = state.queue.link_from_history(&preview.folder);
+            ok(&preview)
+        }
+        Err(m) => error(StatusCode::BAD_REQUEST, &m),
+    }
+}
+
+/// Links a folder downloaded without meta to its series page: writes `.kea-meta.json` with the
+/// last chapter and format read from the files there, so "Check for new chapters" works.
+async fn library_link(State(state): AppStateRef, uri: Uri, headers: HeaderMap, body: Bytes) -> Response {
+    if !is_json(&headers) {
+        return bare(StatusCode::UNSUPPORTED_MEDIA_TYPE);
+    }
+    let url = match serde_json::from_slice::<serde_json::Value>(&body) {
+        Ok(serde_json::Value::Object(o)) => o
+            .into_iter()
+            .find(|(k, _)| k.eq_ignore_ascii_case("url"))
+            .and_then(|(_, v)| v.as_str().map(|s| s.trim().to_string())),
+        _ => return error(StatusCode::BAD_REQUEST, "Could not read the request."),
+    };
+    let Some(url) = url.filter(|u| !u.is_empty()) else {
+        return error(StatusCode::BAD_REQUEST, "Paste the link to the comic's page.");
+    };
+    let path = path_param(&uri);
+    let preview = match state.library.link_preview(path.as_deref()) {
+        Ok(p) => p,
+        Err(m) => return error(StatusCode::BAD_REQUEST, &m),
+    };
+    let series = match kea_core::sources::parse_link(Some(&url)) {
+        Ok((_, s)) => s,
+        Err(e) => return error(StatusCode::BAD_REQUEST, &format!("That link did not work: {e}")),
+    };
+    // A download saves into a folder named after the link, so a link for another name would
+    // send new chapters somewhere else.
+    let expected = kea_core::naming::sanitize(Some(&series.name), "comic");
+    if expected != preview.folder {
+        return error(
+            StatusCode::BAD_REQUEST,
+            &format!(
+                "That link is for a comic named {expected}, but this folder is named {}. New chapters would be saved in another folder.",
+                preview.folder
+            ),
+        );
+    }
+    let meta = library::KeaMeta {
+        url: series.url,
+        format: preview.format.clone(),
+        comic_folders: true,
+        chapter_folders: preview.chapter_folders,
+        last_chapter: preview.last_chapter,
+        recheck_interval_days: 0,
+        last_checked_at: None,
+    };
+    if !state.library.write_meta(Some(&preview.folder), &meta) {
+        return error(StatusCode::BAD_REQUEST, "Could not save the link.");
+    }
+    ok(&json!({ "ok": true, "url": meta.url, "format": meta.format, "lastChapter": meta.last_chapter }))
 }
 
 /// A scratch file in the library volume (not RAM-backed /tmp), removed when dropped.
@@ -781,6 +883,8 @@ pub fn router(state: Arc<AppState>, wwwroot: &str) -> Router {
         .route("/api/library/merge", post(library_merge))
         .route("/api/library/repack", post(library_repack))
         .route("/api/library/recheck", post(library_recheck))
+        .route("/api/library/recheck-all", post(library_recheck_all))
+        .route("/api/library/link", get(library_link_preview).post(library_link))
         .route("/api/health", get(health))
         .route("/api/{*rest}", axum::routing::any(api_not_found));
 

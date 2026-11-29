@@ -209,3 +209,39 @@ fn listing_sorts_naturally() {
         .collect();
     assert_eq!(names, vec!["(1) c.pdf", "(1) First.pdf", "(2) a.pdf", "(10) b.pdf"]);
 }
+
+#[test]
+fn link_preview_reads_the_format_and_last_chapter_from_the_files() {
+    let f = fixture();
+    // Some Comic has "(1) First.pdf"; add more PDFs and one stray CBZ.
+    for n in [2, 3, 5] {
+        std::fs::write(format!("{}/Some Comic/({n}) Ch.pdf", f.root), "x").unwrap();
+    }
+    std::fs::write(format!("{}/Some Comic/(9) Odd.cbz", f.root), "x").unwrap();
+    std::fs::write(format!("{}/Some Comic/Some Comic.cbz", f.root), "x").unwrap();
+    let p = f.lib.link_preview(Some("Some Comic")).unwrap();
+    assert_eq!(
+        (p.format.as_str(), p.chapters, p.last_chapter, p.chapter_folders),
+        ("pdf", 4, 5, false)
+    );
+
+    // Folders of images, one per chapter.
+    std::fs::create_dir_all(format!("{}/Pics/(1) A", f.root)).unwrap();
+    std::fs::create_dir_all(format!("{}/Pics/(2) B", f.root)).unwrap();
+    let p = f.lib.link_preview(Some("Pics")).unwrap();
+    assert_eq!(
+        (p.format.as_str(), p.last_chapter, p.chapter_folders),
+        ("images", 2, true)
+    );
+
+    // Not a top-level folder, no chapters, or already linked: refused.
+    assert!(f.lib.link_preview(Some("Pics/(1) A")).is_err());
+    assert!(f.lib.link_preview(Some("")).is_err());
+    std::fs::create_dir_all(format!("{}/Empty", f.root)).unwrap();
+    assert!(f.lib.link_preview(Some("Empty")).is_err());
+    std::fs::write(format!("{}/Pics/.kea-meta.json", f.root), "{}").unwrap();
+    assert_eq!(
+        f.lib.link_preview(Some("Pics")).unwrap_err(),
+        "This folder already knows its link."
+    );
+}

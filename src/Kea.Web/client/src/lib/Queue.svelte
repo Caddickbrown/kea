@@ -29,6 +29,8 @@
   const percent = (job) => Math.round((job.progress || 0) * 100);
 
   function outcome(job) {
+    // A check for new chapters says what it found: "No new chapters", "3 new chapters".
+    if (job.status === 'completed' && job.recheck) return job.statusText;
     if (job.status === 'completed') return `${job.succeeded} chapter${job.succeeded === 1 ? '' : 's'} saved`;
     if (job.status === 'cancelled') return 'Stopped before it finished';
     if (job.error) return job.error;

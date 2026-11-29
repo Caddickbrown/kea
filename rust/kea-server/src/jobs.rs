@@ -48,6 +48,27 @@ pub struct JobRequest {
     pub end: Option<i32>,
     pub comic_folders: bool,
     pub chapter_folders: bool,
+    /// Set by the server for a "check for new chapters" job, so its result can say so.
+    /// Never read from a posted body.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub recheck: bool,
+}
+
+fn is_false(b: &bool) -> bool {
+    !*b
+}
+
+/// The job that looks for chapters after the last one a comic's folder has.
+pub fn recheck_request(meta: &KeaMeta) -> JobRequest {
+    JobRequest {
+        urls: vec![meta.url.clone()],
+        format: Some(meta.format.clone()),
+        start: meta.last_chapter + 1,
+        end: None,
+        comic_folders: meta.comic_folders,
+        chapter_folders: meta.chapter_folders,
+        recheck: true,
+    }
 }
 
 impl Default for JobRequest {
@@ -59,6 +80,7 @@ impl Default for JobRequest {
             end: None,
             comic_folders: true,
             chapter_folders: true,
+            recheck: false,
         }
     }
 }
@@ -193,6 +215,9 @@ pub struct JobView {
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub error: Option<String>,
     pub chapters: Vec<ChapterOutcome>,
+    /// A "check for new chapters" job. Left out when false.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub recheck: bool,
 }
 
 /// One entry of `jobs.json`.
@@ -306,7 +331,13 @@ impl JobRecord {
         } else {
             JobStatus::Failed
         };
-        s.status_text = if bad == 0 {
+        s.status_text = if bad == 0 && self.request.recheck {
+            match ok {
+                0 => "No new chapters".into(),
+                1 => "1 new chapter".into(),
+                n => format!("{n} new chapters"),
+            }
+        } else if bad == 0 {
             format!("done, {ok} chapter(s) saved")
         } else {
             format!("done with errors: {ok} saved, {bad} failed")
@@ -357,6 +388,7 @@ impl JobRecord {
             failed: chapters.iter().filter(|c| c.error.is_some()).count(),
             error: s.error.clone(),
             chapters,
+            recheck: self.request.recheck,
         }
     }
 
@@ -811,30 +843,63 @@ impl JobQueue {
         }
     }
 
+    /// Queues a check for new chapters of one comic folder and stamps `lastCheckedAt`.
+    pub fn queue_recheck(
+        &self,
+        library: &Library,
+        relative: &str,
+        mut meta: KeaMeta,
+        now: NetTime,
+    ) -> Result<JobView, SubmitError> {
+        let view = self.submit(recheck_request(&meta))?;
+        meta.last_checked_at = Some(now);
+        if !library.write_meta(Some(relative), &meta) {
+            tracing::warn!("Could not stamp the check time in '{relative}'.");
+        }
+        Ok(view)
+    }
+
+    /// Queues a check for every top-level comic that knows its link. Returns the queued jobs
+    /// and, for the ones that could not be queued, the folder and why.
+    pub fn recheck_all(&self, library: &Library) -> (Vec<JobView>, Vec<(String, SubmitError)>) {
+        let now = NetTime::now();
+        let (mut queued, mut skipped) = (Vec::new(), Vec::new());
+        for (relative, meta) in library.comics_with_meta() {
+            match self.queue_recheck(library, &relative, meta, now) {
+                Ok(v) => queued.push(v),
+                Err(e) => skipped.push((relative, e)),
+            }
+        }
+        (queued, skipped)
+    }
+
+    /// The link of the newest job in the history that saved into this top-level folder.
+    pub fn link_from_history(&self, folder: &str) -> Option<String> {
+        let mut records: Vec<Arc<JobRecord>> = self.map().values().cloned().collect();
+        records.sort_by_key(|r| std::cmp::Reverse(r.created_at));
+        records.iter().filter(|r| r.options.comic_folders).find_map(|r| {
+            r.jobs
+                .iter()
+                .find(|j| naming::sanitize(Some(j.name()), "comic") == folder)
+                .map(|j| j.series.url.clone())
+        })
+    }
+
     /// Queues a recheck for every comic whose schedule has come round.
     pub fn run_checks(&self, library: &Library) {
         let now = NetTime::now();
-        for (relative, mut meta) in library.scheduled_comics() {
+        for (relative, meta) in library.scheduled_comics() {
             let last = meta.last_checked_at.unwrap_or_else(NetTime::min);
             let interval = chrono::Duration::days(meta.recheck_interval_days as i64);
             if now.utc() - last.utc() < interval {
                 continue;
             }
-            let request = JobRequest {
-                urls: vec![meta.url.clone()],
-                format: Some(meta.format.clone()),
-                start: meta.last_chapter + 1,
-                end: None,
-                comic_folders: meta.comic_folders,
-                chapter_folders: meta.chapter_folders,
-            };
-            match self.submit(request) {
+            let days = meta.recheck_interval_days;
+            match self.queue_recheck(library, &relative, meta, now) {
                 Ok(_) => {
-                    meta.last_checked_at = Some(now);
-                    library.write_meta(Some(&relative), &meta);
                     tracing::info!(
                         "Scheduled recheck queued for '{relative}' (interval {}d, last check {}).",
-                        meta.recheck_interval_days,
+                        days,
                         last.format()
                     );
                 }
@@ -909,6 +974,59 @@ mod tests {
             Err(BodyError::NullUrls)
         ));
         assert!(matches!(JobRequest::from_body(b""), Err(BodyError::Invalid(_))));
+    }
+
+    fn finished(recheck: bool, saved: usize) -> JobView {
+        let request = JobRequest {
+            urls: vec!["u".into()],
+            recheck,
+            ..Default::default()
+        };
+        let record = JobRecord::new(
+            Vec::new(),
+            DownloadOptions {
+                save_path: "/lib".into(),
+                format: SaveFormat::Cbz,
+                comic_folders: true,
+                chapter_folders: false,
+                max_parallel_downloads: 1,
+                max_stitched_height: 1,
+            },
+            SaveFormat::Cbz,
+            request,
+        );
+        let chapters = (1..=saved as i32)
+            .map(|n| kea_core::models::ChapterResult {
+                comic: "c".into(),
+                chapter_number: n,
+                name: "x".into(),
+                output_path: Some(format!("/lib/c/({n}) x.cbz")),
+                error: None,
+            })
+            .collect();
+        record.complete(&DownloadReport { chapters });
+        record.view("/lib")
+    }
+
+    #[test]
+    fn a_check_that_finds_nothing_succeeds_and_says_so() {
+        let v = finished(true, 0);
+        assert_eq!(v.status, JobStatus::Completed);
+        assert_eq!(v.status_text, "No new chapters");
+        assert!(v.recheck);
+        assert_eq!(finished(true, 1).status_text, "1 new chapter");
+        assert_eq!(finished(true, 3).status_text, "3 new chapters");
+        let plain = finished(false, 2);
+        assert_eq!(plain.status_text, "done, 2 chapter(s) saved");
+        assert!(!String::from_utf8(json::to_vec(&plain)).unwrap().contains("recheck"));
+    }
+
+    #[test]
+    fn a_posted_body_cannot_mark_itself_a_recheck() {
+        let r = JobRequest::from_body(br#"{"urls":["a"],"recheck":true}"#)
+            .unwrap()
+            .unwrap();
+        assert!(!r.recheck);
     }
 
     #[test]

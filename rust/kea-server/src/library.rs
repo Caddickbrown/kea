@@ -4,6 +4,7 @@
 //! boundary. It copies the C# rules exactly: a leading slash is read relative to the library,
 //! ".." is resolved textually and must stay inside, and no path may cross a symbolic link.
 
+use std::collections::HashSet;
 use std::path::Path;
 
 use kea_core::{natural, netpath};
@@ -21,6 +22,9 @@ pub struct LibraryEntry {
     pub is_directory: bool,
     pub size: u64,
     pub modified: NetTime,
+    /// Folders only: whether it holds a `.kea-meta.json`, so "Check for new" can work on it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub can_recheck: Option<bool>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -204,6 +208,7 @@ impl Library {
                     .modified()
                     .map(NetTime::from_system)
                     .unwrap_or_else(|_| NetTime::min()),
+                can_recheck: is_dir.then(|| Path::new(&netpath::combine(&item_full, META_FILE)).is_file()),
             });
         }
         // A stable sort, like LINQ's OrderBy: ties keep the directory's own order.
@@ -236,6 +241,7 @@ impl Library {
             is_directory: true,
             size: 0,
             modified: NetTime::min(),
+            can_recheck: None,
         };
         let mut trail = vec![crumb("library", "")];
         let relative = self.to_relative(full);
@@ -266,8 +272,8 @@ impl Library {
         std::fs::write(netpath::combine(&full, META_FILE), meta.to_json()).is_ok()
     }
 
-    /// Top-level comic folders with a schedule switched on.
-    pub fn scheduled_comics(&self) -> Vec<(String, KeaMeta)> {
+    /// Every top-level comic folder whose meta file can be read, in natural name order.
+    pub fn comics_with_meta(&self) -> Vec<(String, KeaMeta)> {
         let mut out = Vec::new();
         let Ok(dir) = std::fs::read_dir(&self.root) else {
             return out;
@@ -278,12 +284,78 @@ impl Library {
             }
             let full = netpath::combine(&self.root, &item.file_name().to_string_lossy());
             if let Some(meta) = read_meta_file(&netpath::combine(&full, META_FILE)) {
-                if meta.recheck_interval_days > 0 {
-                    out.push((netpath::relative_path(&self.root, &full), meta));
-                }
+                out.push((netpath::relative_path(&self.root, &full), meta));
             }
         }
+        out.sort_by(|a, b| natural::compare_listing(&a.0, &b.0));
         out
+    }
+
+    /// Top-level comic folders with a schedule switched on.
+    pub fn scheduled_comics(&self) -> Vec<(String, KeaMeta)> {
+        self.comics_with_meta()
+            .into_iter()
+            .filter(|(_, m)| m.recheck_interval_days > 0)
+            .collect()
+    }
+
+    /// Works out what a meta file for a folder without one would say, from the chapter files
+    /// in it. Only a top-level comic folder qualifies, as that is where a download saves.
+    /// Writes nothing.
+    pub fn link_preview(&self, relative: Option<&str>) -> Result<LinkPreview, String> {
+        let full = self.resolve(relative).ok_or("No such folder.")?;
+        if !Path::new(&full).is_dir() {
+            return Err("No such folder.".into());
+        }
+        let rel = self.to_relative(&full);
+        if rel.is_empty() || rel.contains('/') {
+            return Err("Only a comic's own folder, at the top of the library, can be linked to its page.".into());
+        }
+        if Path::new(&netpath::combine(&full, META_FILE)).exists() {
+            return Err("This folder already knows its link.".into());
+        }
+        // Chapter numbers per format: "(7) Name.cbz" files, or "(7) Name" folders of images.
+        let kinds = [("cbz", ".cbz"), ("pdf", ".pdf"), ("one-image", ".png"), ("images", "")];
+        let mut found: Vec<HashSet<i32>> = vec![HashSet::new(); kinds.len()];
+        for item in std::fs::read_dir(&full)
+            .map_err(|_| "Could not read that folder.")?
+            .flatten()
+        {
+            let name = item.file_name().to_string_lossy().into_owned();
+            let Ok(meta) = std::fs::symlink_metadata(item.path()) else {
+                continue;
+            };
+            if meta.file_type().is_symlink() || name.starts_with('.') {
+                continue;
+            }
+            let Some(number) = chapter_number(&name) else {
+                continue;
+            };
+            let ext = netpath::extension(&name).to_lowercase();
+            let kind = if meta.is_dir() {
+                kinds.len() - 1
+            } else {
+                match kinds.iter().position(|(_, e)| !e.is_empty() && *e == ext) {
+                    Some(k) => k,
+                    None => continue,
+                }
+            };
+            found[kind].insert(number);
+        }
+        // The format with the most chapters wins; ties go to the earlier one in the list.
+        let best = (0..kinds.len())
+            .rev()
+            .max_by_key(|&k| found[k].len())
+            .filter(|&k| !found[k].is_empty())
+            .ok_or("No chapter files here (named like (1) Name.cbz), so Kea cannot tell how far it got.")?;
+        Ok(LinkPreview {
+            folder: rel,
+            format: kinds[best].0.into(),
+            chapter_folders: best == kinds.len() - 1,
+            chapters: found[best].len(),
+            last_chapter: found[best].iter().copied().max().unwrap_or(0),
+            suggested_url: None,
+        })
     }
 
     /// Resolves a path that must be an existing file.
@@ -309,6 +381,32 @@ impl Library {
         }
         false
     }
+}
+
+/// What `POST /api/library/link` would write for a folder, as `GET` shows it.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct LinkPreview {
+    pub folder: String,
+    pub format: String,
+    pub chapter_folders: bool,
+    /// How many chapters of that format are here.
+    pub chapters: usize,
+    /// The highest chapter number among them; a recheck starts after it.
+    pub last_chapter: i32,
+    /// A link for this folder from the job history, offered but never written by itself.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub suggested_url: Option<String>,
+}
+
+/// The number in a chapter name like "(7) The Big Fight.cbz".
+fn chapter_number(name: &str) -> Option<i32> {
+    let rest = name.strip_prefix('(')?;
+    let (digits, _) = rest.split_once(')')?;
+    if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    digits.parse().ok().filter(|n| *n > 0)
 }
 
 pub fn read_meta_file(path: &str) -> Option<KeaMeta> {
