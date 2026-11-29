@@ -36,7 +36,10 @@ pub struct PageImage {
 
 impl PageImage {
     pub fn new(url: impl Into<String>) -> Self {
-        PageImage { url: url.into(), extra: None }
+        PageImage {
+            url: url.into(),
+            extra: None,
+        }
     }
 }
 
@@ -95,7 +98,10 @@ pub struct DownloadProgress {
 
 impl DownloadProgress {
     pub fn new(status: impl Into<String>, fraction: Option<f64>) -> Self {
-        DownloadProgress { status: status.into(), fraction }
+        DownloadProgress {
+            status: status.into(),
+            fraction,
+        }
     }
 }
 

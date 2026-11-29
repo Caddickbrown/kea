@@ -111,11 +111,7 @@ fn remove_relative_segments(path: &str, root_length: usize) -> String {
                 i += 2;
                 continue;
             }
-            if i + 2 < p.len()
-                && (i + 3 == p.len() || is_sep(p[i + 3]))
-                && p[i + 1] == dot
-                && p[i + 2] == dot
-            {
+            if i + 2 < p.len() && (i + 3 == p.len() || is_sep(p[i + 3])) && p[i + 1] == dot && p[i + 2] == dot {
                 let mut s = sb.len() as isize - 1;
                 while s >= skip as isize {
                     if is_sep(sb[s as usize]) {
@@ -164,6 +160,9 @@ pub fn directory_name(path: &str) -> Option<String> {
     if end <= root_len {
         return if root_len > 0 && path.len() > root_len {
             Some("/".to_string())
+        } else if root_len == 0 {
+            // A bare relative name: .NET gives an empty string, not null.
+            Some(String::new())
         } else {
             None
         };
@@ -336,5 +335,7 @@ mod tests {
         assert_eq!(directory_name("/lib/a"), Some("/lib".into()));
         assert_eq!(directory_name("/lib"), Some("/".into()));
         assert_eq!(directory_name("/"), None);
+        assert_eq!(directory_name("a"), Some(String::new()));
+        assert_eq!(directory_name("a/b"), Some("a".into()));
     }
 }

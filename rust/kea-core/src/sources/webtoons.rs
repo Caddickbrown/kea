@@ -64,9 +64,8 @@ impl WebtoonUrl {
 
     fn from_url(url: &Url) -> Result<WebtoonUrl, String> {
         static PATH: OnceLock<Regex> = OnceLock::new();
-        let re = PATH.get_or_init(|| {
-            Regex::new(r"(?i)^/(?P<lang>[^/]+)/(?P<genre>[^/]+)/(?P<slug>[^/]+)/list/?$").unwrap()
-        });
+        let re =
+            PATH.get_or_init(|| Regex::new(r"(?i)^/(?P<lang>[^/]+)/(?P<genre>[^/]+)/(?P<slug>[^/]+)/list/?$").unwrap());
         let caps = re.captures(url.path()).ok_or_else(|| {
             "not a chapter list link \u{2014} use the comic's 'list' page, not a single episode".to_string()
         })?;
@@ -193,9 +192,32 @@ pub fn parse_chapter_images(html: &str) -> Vec<String> {
         }
         if let Ok(u) = Url::parse(&raw) {
             if u.scheme() == "http" || u.scheme() == "https" {
-                out.push(u.to_string());
+                out.push(unescape_unreserved(u.as_str()));
             }
         }
+    }
+    out
+}
+
+/// Decodes `%XX` escapes of unreserved characters (letters, digits, `-._~`), as .NET's
+/// `Uri` does when it normalises a link. Both forms name the same resource.
+fn unescape_unreserved(s: &str) -> String {
+    let b = s.as_bytes();
+    let mut out = String::with_capacity(s.len());
+    let mut i = 0;
+    while i < b.len() {
+        if b[i] == b'%' && i + 2 < b.len() {
+            if let Ok(v) = u8::from_str_radix(&s[i + 1..i + 3], 16) {
+                if v.is_ascii_alphanumeric() || matches!(v, b'-' | b'.' | b'_' | b'~') {
+                    out.push(v as char);
+                    i += 3;
+                    continue;
+                }
+            }
+        }
+        let c = s[i..].chars().next().unwrap_or('\0');
+        out.push(c);
+        i += c.len_utf8();
     }
     out
 }
@@ -214,7 +236,10 @@ impl Source for Webtoons {
     }
 
     fn matches(&self, url: &Url) -> bool {
-        matches!(host(url).as_str(), "www.webtoons.com" | "webtoons.com" | "m.webtoons.com")
+        matches!(
+            host(url).as_str(),
+            "www.webtoons.com" | "webtoons.com" | "m.webtoons.com"
+        )
     }
 
     fn parse(&self, url: &Url) -> Result<Series, String> {
@@ -249,7 +274,11 @@ impl Source for Webtoons {
                 let href = super::absolute(&page_url, &href).unwrap_or(href);
                 by_episode.entry(no).or_insert_with(|| {
                     added += 1;
-                    Chapter { url: href, name, number: Some(no as f64) }
+                    Chapter {
+                        url: href,
+                        name,
+                        number: Some(no as f64),
+                    }
                 });
             }
             if added == 0 {

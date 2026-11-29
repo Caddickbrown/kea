@@ -116,10 +116,15 @@ async fn main() {
 /// Exit code 0 when the local server answers its health probe.
 async fn health_check() -> i32 {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
-    let port = config::listen_addresses().ok().and_then(|a| a.first().map(|s| s.port())).unwrap_or(8080);
+    let port = config::listen_addresses()
+        .ok()
+        .and_then(|a| a.first().map(|s| s.port()))
+        .unwrap_or(8080);
     let attempt = async {
         let mut s = tokio::net::TcpStream::connect(("127.0.0.1", port)).await.ok()?;
-        s.write_all(b"GET /api/health HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n").await.ok()?;
+        s.write_all(b"GET /api/health HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n")
+            .await
+            .ok()?;
         let mut buf = Vec::new();
         s.read_to_end(&mut buf).await.ok()?;
         let text = String::from_utf8_lossy(&buf);

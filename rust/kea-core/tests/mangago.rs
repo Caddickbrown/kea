@@ -24,7 +24,12 @@ fn the_script_gives_the_key_iv_and_tile_keys() {
     // The two un-ordered keys match what the page script itself works out.
     let special: serde_json::Value = serde_json::from_str(SPECIAL).unwrap();
     for (marker, key) in special.as_object().unwrap() {
-        let ours = k.tile_keys.iter().rev().find(|(m, _)| m == marker).map(|(_, v)| v.clone());
+        let ours = k
+            .tile_keys
+            .iter()
+            .rev()
+            .find(|(m, _)| m == marker)
+            .map(|(_, v)| v.clone());
         assert_eq!(ours.as_deref(), key.as_str(), "{marker}");
     }
     // Every tile key is a full permutation of the 81 tiles.
@@ -37,7 +42,10 @@ fn the_script_gives_the_key_iv_and_tile_keys() {
 
 #[test]
 fn the_chapter_page_decrypts_to_every_page_in_order() {
-    let page = parse_chapter_page(CHAPTER, "https://www.mangago.me/read-manga/jinx/uu/br_chapter-380458/pg-1/");
+    let page = parse_chapter_page(
+        CHAPTER,
+        "https://www.mangago.me/read-manga/jinx/uu/br_chapter-380458/pg-1/",
+    );
     assert_eq!(page.total_pages, Some(51));
     assert!(page.script.as_deref().unwrap().contains("chapter.js"));
     assert!(page.page_template.as_deref().unwrap().contains("{page}"));
@@ -50,14 +58,21 @@ fn the_chapter_page_decrypts_to_every_page_in_order() {
 #[test]
 fn the_fallback_key_still_decrypts() {
     let page = parse_chapter_page(CHAPTER, "https://www.mangago.me/");
-    assert_eq!(decrypt_list(&page.imgsrcs.unwrap(), &ScriptKeys::default()).unwrap().len(), 51);
+    assert_eq!(
+        decrypt_list(&page.imgsrcs.unwrap(), &ScriptKeys::default())
+            .unwrap()
+            .len(),
+        51
+    );
 }
 
 #[test]
 fn the_series_page_lists_chapters() {
     let rows = parse_chapter_list(SERIES, "https://www.mangago.me/read-manga/jinx/");
     assert_eq!(rows.len(), 138);
-    assert!(rows.iter().all(|(_, l)| l.starts_with("https://www.mangago.me/read-manga/jinx/")));
+    assert!(rows
+        .iter()
+        .all(|(_, l)| l.starts_with("https://www.mangago.me/read-manga/jinx/")));
     assert!(rows.iter().all(|(t, _)| !t.is_empty()));
 }
 
@@ -73,7 +88,9 @@ fn descramble_undoes_a_scramble() {
     let spec = format!("9:{}", k.default_tiles.unwrap());
     let order: Vec<u32> = spec[2..].split('a').map(|s| s.parse().unwrap_or(0)).collect();
     // 95 x 50: not a multiple of 9, so the edge strips must be left alone.
-    let original = image::RgbImage::from_fn(95, 50, |x, y| image::Rgb([(x * 2) as u8, (y * 5) as u8, ((x + y) % 256) as u8]));
+    let original = image::RgbImage::from_fn(95, 50, |x, y| {
+        image::Rgb([(x * 2) as u8, (y * 5) as u8, ((x + y) % 256) as u8])
+    });
     let (tw, th) = (95 / 9, 50 / 9);
     let mut scrambled = original.clone();
     for (i, &dst) in order.iter().enumerate() {
@@ -89,5 +106,9 @@ fn descramble_undoes_a_scramble() {
 fn only_cspiclink_images_are_scrambled() {
     let k = keys();
     assert!(tile_key_for("https://iweb_7.mangapicgallery.com/r/newpiclink/jinx/1.jpg", &k).is_none());
-    assert!(tile_key_for("https://iweb_7.mangapicgallery.com/r/cspiclink/jinx/1.jpg", &k).unwrap().starts_with("9:"));
+    assert!(
+        tile_key_for("https://iweb_7.mangapicgallery.com/r/cspiclink/jinx/1.jpg", &k)
+            .unwrap()
+            .starts_with("9:")
+    );
 }

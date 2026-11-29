@@ -94,5 +94,8 @@ fn other_sites_are_recognised() {
     .unwrap();
     assert_eq!(s.id(), "mangadex");
     assert_eq!(series.name, "one-piece");
-    assert!(kea_core::sources::parse_link(Some("https://example.com/x")).err().unwrap().contains("supports"));
+    assert!(kea_core::sources::parse_link(Some("https://example.com/x"))
+        .err()
+        .unwrap()
+        .contains("supports"));
 }

@@ -31,6 +31,9 @@ fn at_home_answers_become_page_links() {
     });
     assert_eq!(
         parse_at_home(&body).unwrap(),
-        vec!["https://uploads.mangadex.org/data/abc/1-x.png", "https://uploads.mangadex.org/data/abc/2-y.png"]
+        vec![
+            "https://uploads.mangadex.org/data/abc/1-x.png",
+            "https://uploads.mangadex.org/data/abc/2-y.png"
+        ]
     );
 }

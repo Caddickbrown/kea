@@ -64,7 +64,12 @@ pub fn read(data: &[u8]) -> Option<JpegInfo> {
             if width == 0 || height == 0 || components == 0 {
                 return None;
             }
-            return Some(JpegInfo { width, height, components, progressive });
+            return Some(JpegInfo {
+                width,
+                height,
+                components,
+                progressive,
+            });
         }
         if marker == 0xDA {
             break;

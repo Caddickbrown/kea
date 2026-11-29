@@ -64,7 +64,6 @@ impl Default for KeaMeta {
     }
 }
 
-
 impl KeaMeta {
     /// Reads a meta file, matching property names ignoring case as the C# reader did.
     pub fn parse(text: &str) -> Option<KeaMeta> {
@@ -80,7 +79,11 @@ impl KeaMeta {
                 "lastchapter" => m.last_chapter = i32::try_from(v.as_i64()?).ok()?,
                 "recheckintervaldays" => m.recheck_interval_days = i32::try_from(v.as_i64()?).ok()?,
                 "lastcheckedat" => {
-                    m.last_checked_at = if v.is_null() { None } else { Some(NetTime::parse(v.as_str()?)?) }
+                    m.last_checked_at = if v.is_null() {
+                        None
+                    } else {
+                        Some(NetTime::parse(v.as_str()?)?)
+                    }
                 }
                 _ => {}
             }
@@ -143,7 +146,11 @@ impl Library {
         if netpath::path_eq(full, &self.root) {
             return true;
         }
-        let with_sep = if self.root.ends_with('/') { self.root.clone() } else { format!("{}/", self.root) };
+        let with_sep = if self.root.ends_with('/') {
+            self.root.clone()
+        } else {
+            format!("{}/", self.root)
+        };
         netpath::path_starts_with(full, &with_sep)
     }
 
@@ -180,7 +187,9 @@ impl Library {
         let mut entries = Vec::new();
         for item in std::fs::read_dir(&full).ok()?.flatten() {
             let name = item.file_name().to_string_lossy().into_owned();
-            let Ok(meta) = std::fs::symlink_metadata(item.path()) else { continue };
+            let Ok(meta) = std::fs::symlink_metadata(item.path()) else {
+                continue;
+            };
             if meta.file_type().is_symlink() || name.starts_with('.') {
                 continue;
             }
@@ -191,15 +200,26 @@ impl Library {
                 name,
                 is_directory: is_dir,
                 size: if is_dir { 0 } else { meta.len() },
-                modified: meta.modified().map(NetTime::from_system).unwrap_or_else(|_| NetTime::min()),
+                modified: meta
+                    .modified()
+                    .map(NetTime::from_system)
+                    .unwrap_or_else(|_| NetTime::min()),
             });
         }
         // A stable sort, like LINQ's OrderBy: ties keep the directory's own order.
-        entries.sort_by(|a, b| b.is_directory.cmp(&a.is_directory).then_with(|| natural::compare_listing(&a.name, &b.name)));
+        entries.sort_by(|a, b| {
+            b.is_directory
+                .cmp(&a.is_directory)
+                .then_with(|| natural::compare_listing(&a.name, &b.name))
+        });
 
         let meta_path = netpath::combine(&full, META_FILE);
         let can_recheck = Path::new(&meta_path).is_file();
-        let interval = if can_recheck { read_meta_file(&meta_path).map_or(0, |m| m.recheck_interval_days) } else { 0 };
+        let interval = if can_recheck {
+            read_meta_file(&meta_path).map_or(0, |m| m.recheck_interval_days)
+        } else {
+            0
+        };
         Some(LibraryListing {
             path: self.to_relative(&full),
             entries,
@@ -221,7 +241,11 @@ impl Library {
         let relative = self.to_relative(full);
         let mut running = String::new();
         for segment in relative.split('/').filter(|s| !s.is_empty()) {
-            running = if running.is_empty() { segment.to_string() } else { format!("{running}/{segment}") };
+            running = if running.is_empty() {
+                segment.to_string()
+            } else {
+                format!("{running}/{segment}")
+            };
             trail.push(crumb(segment, &running));
         }
         trail
@@ -233,7 +257,9 @@ impl Library {
     }
 
     pub fn write_meta(&self, relative: Option<&str>, meta: &KeaMeta) -> bool {
-        let Some(full) = self.resolve(relative) else { return false };
+        let Some(full) = self.resolve(relative) else {
+            return false;
+        };
         if !Path::new(&full).is_dir() {
             return false;
         }
@@ -243,7 +269,9 @@ impl Library {
     /// Top-level comic folders with a schedule switched on.
     pub fn scheduled_comics(&self) -> Vec<(String, KeaMeta)> {
         let mut out = Vec::new();
-        let Ok(dir) = std::fs::read_dir(&self.root) else { return out };
+        let Ok(dir) = std::fs::read_dir(&self.root) else {
+            return out;
+        };
         for item in dir.flatten() {
             if !item.path().is_dir() {
                 continue;
@@ -266,7 +294,9 @@ impl Library {
 
     /// Deletes a file or folder inside the library. Never the root itself.
     pub fn delete(&self, relative: Option<&str>) -> bool {
-        let Some(full) = self.resolve(relative) else { return false };
+        let Some(full) = self.resolve(relative) else {
+            return false;
+        };
         if netpath::path_eq(&full, &self.root) {
             return false;
         }
@@ -305,13 +335,22 @@ mod tests {
 
     #[test]
     fn meta_round_trips_in_the_csharp_layout() {
-        let m = KeaMeta { url: "https://x".into(), last_chapter: 3, ..Default::default() };
+        let m = KeaMeta {
+            url: "https://x".into(),
+            last_chapter: 3,
+            ..Default::default()
+        };
         let text = String::from_utf8(m.to_json()).unwrap();
         assert_eq!(
             text,
             "{\n  \"url\": \"https://x\",\n  \"format\": \"cbz\",\n  \"comicFolders\": true,\n  \"chapterFolders\": false,\n  \"lastChapter\": 3,\n  \"recheckIntervalDays\": 0,\n  \"lastCheckedAt\": null\n}"
         );
         assert_eq!(KeaMeta::parse(&text), Some(m));
-        assert_eq!(KeaMeta::parse("{\"URL\":\"a\",\"LastChapter\":2}").unwrap().last_chapter, 2);
+        assert_eq!(
+            KeaMeta::parse("{\"URL\":\"a\",\"LastChapter\":2}")
+                .unwrap()
+                .last_chapter,
+            2
+        );
     }
 }

@@ -18,11 +18,9 @@ pub fn prepare_for_embedding(bytes: Vec<u8>) -> Result<(Vec<u8>, JpegInfo), Erro
             return Ok((bytes, info));
         }
     }
-    let image = image::load_from_memory(&bytes)
-        .map_err(|e| Error::msg(format!("Could not read an image: {e}")))?;
+    let image = image::load_from_memory(&bytes).map_err(|e| Error::msg(format!("Could not read an image: {e}")))?;
     let recoded = encode_jpeg(&image, RECODE_QUALITY)?;
-    let info = jpeg::read(&recoded)
-        .ok_or_else(|| Error::msg("Re-encoded image is not a readable JPEG."))?;
+    let info = jpeg::read(&recoded).ok_or_else(|| Error::msg("Re-encoded image is not a readable JPEG."))?;
     Ok((recoded, info))
 }
 
@@ -49,7 +47,11 @@ pub fn write_files(paths: &[String], output: &str) -> Result<(), Error> {
     }
     let file = std::fs::File::create(output)?;
     let mut w = std::io::BufWriter::new(file);
-    write_pdf_with(paths.len(), |i| prepare_for_embedding(std::fs::read(&paths[i])?), &mut w)?;
+    write_pdf_with(
+        paths.len(),
+        |i| prepare_for_embedding(std::fs::read(&paths[i])?),
+        &mut w,
+    )?;
     w.flush()?;
     Ok(())
 }
@@ -126,7 +128,10 @@ pub fn write_pdf_with<W: Write>(
 
         let content = format!("q {w} 0 0 {h} 0 0 cm /Im0 Do Q\n");
         offsets[content_obj] = s.pos;
-        s.text(&format!("{content_obj} 0 obj\n<< /Length {} >>\nstream\n", content.len()))?;
+        s.text(&format!(
+            "{content_obj} 0 obj\n<< /Length {} >>\nstream\n",
+            content.len()
+        ))?;
         s.text(&content)?;
         s.text("endstream\nendobj\n")?;
 

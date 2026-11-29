@@ -127,42 +127,67 @@ mod tests {
     #[test]
     fn without_a_token_local_requests_are_allowed() {
         for a in ["127.0.0.1", "::1", "127.0.0.5"] {
-            assert_eq!(AccessControl::new("", false).check(ip(a), None, None), AccessDecision::Allowed);
+            assert_eq!(
+                AccessControl::new("", false).check(ip(a), None, None),
+                AccessDecision::Allowed
+            );
         }
     }
 
     #[test]
     fn without_a_token_remote_requests_are_refused() {
         for a in ["192.168.1.50", "10.0.0.3", "203.0.113.9"] {
-            assert_eq!(AccessControl::new("", false).check(ip(a), None, None), AccessDecision::LoopbackOnly);
+            assert_eq!(
+                AccessControl::new("", false).check(ip(a), None, None),
+                AccessDecision::LoopbackOnly
+            );
         }
     }
 
     #[test]
     fn without_a_token_an_unknown_peer_is_refused() {
-        assert_eq!(AccessControl::new("", false).check(None, None, None), AccessDecision::LoopbackOnly);
+        assert_eq!(
+            AccessControl::new("", false).check(None, None, None),
+            AccessDecision::LoopbackOnly
+        );
     }
 
     #[test]
     fn with_a_token_the_header_or_cookie_is_accepted() {
         let a = AccessControl::new("s3cret", false);
-        assert_eq!(a.check(ip("203.0.113.9"), Some("s3cret"), None), AccessDecision::Allowed);
-        assert_eq!(a.check(ip("203.0.113.9"), None, Some("s3cret")), AccessDecision::Allowed);
+        assert_eq!(
+            a.check(ip("203.0.113.9"), Some("s3cret"), None),
+            AccessDecision::Allowed
+        );
+        assert_eq!(
+            a.check(ip("203.0.113.9"), None, Some("s3cret")),
+            AccessDecision::Allowed
+        );
     }
 
     #[test]
     fn with_a_token_anything_else_is_refused() {
         let a = AccessControl::new("s3cret", false);
         for p in ["wrong", "s3cre", "s3cret ", "S3CRET", ""] {
-            assert_eq!(a.check(ip("203.0.113.9"), Some(p), None), AccessDecision::TokenRequired, "{p}");
+            assert_eq!(
+                a.check(ip("203.0.113.9"), Some(p), None),
+                AccessDecision::TokenRequired,
+                "{p}"
+            );
         }
         // An empty header still counts as presented, so a good cookie does not rescue it.
-        assert_eq!(a.check(ip("203.0.113.9"), Some(""), Some("s3cret")), AccessDecision::TokenRequired);
+        assert_eq!(
+            a.check(ip("203.0.113.9"), Some(""), Some("s3cret")),
+            AccessDecision::TokenRequired
+        );
     }
 
     #[test]
     fn with_a_token_even_local_requests_must_present_it() {
-        assert_eq!(AccessControl::new("s3cret", false).check(ip("127.0.0.1"), None, None), AccessDecision::TokenRequired);
+        assert_eq!(
+            AccessControl::new("s3cret", false).check(ip("127.0.0.1"), None, None),
+            AccessDecision::TokenRequired
+        );
     }
 
     #[test]
@@ -176,8 +201,14 @@ mod tests {
 
     #[test]
     fn allow_anonymous_serves_everyone_but_a_token_still_wins() {
-        assert_eq!(AccessControl::new("", true).check(ip("203.0.113.9"), None, None), AccessDecision::Allowed);
-        assert_eq!(AccessControl::new("s3cret", true).check(ip("203.0.113.9"), None, None), AccessDecision::TokenRequired);
+        assert_eq!(
+            AccessControl::new("", true).check(ip("203.0.113.9"), None, None),
+            AccessDecision::Allowed
+        );
+        assert_eq!(
+            AccessControl::new("s3cret", true).check(ip("203.0.113.9"), None, None),
+            AccessDecision::TokenRequired
+        );
     }
 
     #[test]
@@ -198,6 +229,9 @@ mod tests {
         let token = "ab+/cd==";
         let escaped = escape_cookie(token);
         assert_eq!(escaped, "ab%2B%2Fcd%3D%3D");
-        assert_eq!(find_cookie(&format!("x=1; kea_token={escaped}"), COOKIE_NAME).as_deref(), Some(token));
+        assert_eq!(
+            find_cookie(&format!("x=1; kea_token={escaped}"), COOKIE_NAME).as_deref(),
+            Some(token)
+        );
     }
 }

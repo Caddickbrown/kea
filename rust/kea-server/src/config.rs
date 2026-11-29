@@ -80,7 +80,9 @@ fn parse_bool(name: &str, v: &str) -> Result<bool, String> {
     match v.trim().to_lowercase().as_str() {
         "true" => Ok(true),
         "false" => Ok(false),
-        _ => Err(format!("Failed to convert configuration value '{v}' at 'Kea:{name}' to type 'System.Boolean'.")),
+        _ => Err(format!(
+            "Failed to convert configuration value '{v}' at 'Kea:{name}' to type 'System.Boolean'."
+        )),
     }
 }
 
@@ -139,7 +141,10 @@ impl KeaOptions {
 /// Kestrel's own default of localhost:5000.
 pub fn listen_addresses() -> Result<Vec<SocketAddr>, String> {
     let get = |k: &str| std::env::var(k).ok().filter(|v| !v.trim().is_empty());
-    if let Some(urls) = get("ASPNETCORE_URLS").or_else(|| get("URLS")).or_else(|| get("DOTNET_URLS")) {
+    if let Some(urls) = get("ASPNETCORE_URLS")
+        .or_else(|| get("URLS"))
+        .or_else(|| get("DOTNET_URLS"))
+    {
         let mut out = Vec::new();
         for u in urls.split(';').map(str::trim).filter(|u| !u.is_empty()) {
             out.extend(parse_url(u)?);
@@ -163,14 +168,19 @@ fn parse_url(u: &str) -> Result<Vec<SocketAddr>, String> {
         .ok_or_else(|| format!("Only http:// addresses are supported, not '{u}'."))?;
     let hostport = rest.split('/').next().unwrap_or("");
     let (host, port) = match hostport.rsplit_once(':') {
-        Some((h, p)) if !h.ends_with(']') || h.starts_with('[') => (h, p.parse::<u16>().map_err(|_| format!("Bad port in '{u}'."))?),
+        Some((h, p)) if !h.ends_with(']') || h.starts_with('[') => {
+            (h, p.parse::<u16>().map_err(|_| format!("Bad port in '{u}'."))?)
+        }
         _ => (hostport, 80),
     };
     let host = host.trim_start_matches('[').trim_end_matches(']');
     Ok(match host {
         "+" | "*" | "0.0.0.0" | "" => vec![SocketAddr::from(([0, 0, 0, 0], port))],
         "localhost" => vec![SocketAddr::from(([127, 0, 0, 1], port))],
-        h => vec![SocketAddr::new(h.parse().map_err(|_| format!("Cannot listen on '{h}'."))?, port)],
+        h => vec![SocketAddr::new(
+            h.parse().map_err(|_| format!("Cannot listen on '{h}'."))?,
+            port,
+        )],
     })
 }
 
@@ -191,7 +201,12 @@ mod tests {
 
     #[test]
     fn binds_every_documented_setting_ignoring_case() {
-        for v in ["KEA_MAXCONCURRENTJOBS", "KEA_MAXPARALLELDOWNLOADS", "KEA_ALLOWANONYMOUS", "KEA_JOBHISTORYLIMIT"] {
+        for v in [
+            "KEA_MAXCONCURRENTJOBS",
+            "KEA_MAXPARALLELDOWNLOADS",
+            "KEA_ALLOWANONYMOUS",
+            "KEA_JOBHISTORYLIMIT",
+        ] {
             assert_eq!(map(&[(v, "7")]).len(), 1, "{v}");
         }
         assert_eq!(map(&[("kea_accesstoken", "x")])["accesstoken"], "x");
@@ -200,7 +215,13 @@ mod tests {
 
     #[test]
     fn ignores_variables_that_are_not_settings() {
-        for v in ["KEA_ACCESS_TOKEN", "KEA_NOT_A_SETTING", "PATH", "ASPNETCORE_URLS", "KEA_Kea__AccessToken"] {
+        for v in [
+            "KEA_ACCESS_TOKEN",
+            "KEA_NOT_A_SETTING",
+            "PATH",
+            "ASPNETCORE_URLS",
+            "KEA_Kea__AccessToken",
+        ] {
             assert!(map(&[(v, "x")]).is_empty(), "{v}");
         }
     }
@@ -208,15 +229,26 @@ mod tests {
     #[test]
     fn the_canonical_form_works_and_the_short_form_wins() {
         assert_eq!(map(&[("Kea__AccessToken", "a")])["accesstoken"], "a");
-        assert_eq!(map(&[("Kea__AccessToken", "a"), ("KEA_ACCESSTOKEN", "b")])["accesstoken"], "b");
+        assert_eq!(
+            map(&[("Kea__AccessToken", "a"), ("KEA_ACCESSTOKEN", "b")])["accesstoken"],
+            "b"
+        );
     }
 
     #[test]
     fn options_are_clamped_and_the_path_made_absolute() {
-        let o = KeaOptions::from_map(&map(&[("KEA_MAXCONCURRENTJOBS", "40"), ("KEA_LIBRARYPATH", "/tmp/lib")])).unwrap();
+        let o = KeaOptions::from_map(&map(&[
+            ("KEA_MAXCONCURRENTJOBS", "40"),
+            ("KEA_LIBRARYPATH", "/tmp/lib"),
+        ]))
+        .unwrap();
         assert_eq!(o.max_concurrent_jobs, 8);
         assert_eq!(o.library_path, "/tmp/lib");
         assert!(KeaOptions::from_map(&map(&[("KEA_ALLOWANONYMOUS", "1")])).is_err());
-        assert!(KeaOptions::from_map(&map(&[("KEA_ALLOWANONYMOUS", "True")])).unwrap().allow_anonymous);
+        assert!(
+            KeaOptions::from_map(&map(&[("KEA_ALLOWANONYMOUS", "True")]))
+                .unwrap()
+                .allow_anonymous
+        );
     }
 }

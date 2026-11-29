@@ -23,7 +23,9 @@ impl Dir {
     }
     fn png(&self, name: &str, w: u32, h: u32, c: [u8; 4]) -> String {
         let p = self.path(name);
-        RgbaImage::from_pixel(w, h, Rgba(c)).save_with_format(&p, ImageFormat::Png).unwrap();
+        RgbaImage::from_pixel(w, h, Rgba(c))
+            .save_with_format(&p, ImageFormat::Png)
+            .unwrap();
         p
     }
 }
@@ -57,7 +59,11 @@ fn jpeg_reader_rejects_non_jpeg_data() {
 #[test]
 fn pdf_has_one_page_per_image_sized_to_that_image() {
     let d = Dir::new();
-    let images = vec![d.jpeg("1.jpg", 100, 200, RED), d.jpeg("2.jpg", 100, 250, GREEN), d.jpeg("3.jpg", 100, 300, BLUE)];
+    let images = vec![
+        d.jpeg("1.jpg", 100, 200, RED),
+        d.jpeg("2.jpg", 100, 250, GREEN),
+        d.jpeg("3.jpg", 100, 300, BLUE),
+    ];
     let out = d.path("chapter.pdf");
     pdf::write_files(&images, &out).unwrap();
     let text = latin1(&out);
@@ -128,14 +134,26 @@ fn cbz_contains_every_image_in_page_order() {
     let d = Dir::new();
     std::fs::create_dir(d.path("chapter")).unwrap();
     let pages: Vec<String> = (0..12)
-        .map(|i| d.jpeg(&format!("chapter/{}", naming::image_file_name("c", 1, i, ".jpg")), 10, 10, [128, 128, 128, 255]))
+        .map(|i| {
+            d.jpeg(
+                &format!("chapter/{}", naming::image_file_name("c", 1, i, ".jpg")),
+                10,
+                10,
+                [128, 128, 128, 255],
+            )
+        })
         .collect();
     let cbz = d.path("chapter.cbz");
     packaging::write_cbz(&pages, &cbz).unwrap();
     let mut archive = zip::ZipArchive::new(std::fs::File::open(&cbz).unwrap()).unwrap();
-    let names: Vec<String> = (0..archive.len()).map(|i| archive.by_index(i).unwrap().name().to_string()).collect();
+    let names: Vec<String> = (0..archive.len())
+        .map(|i| archive.by_index(i).unwrap().name().to_string())
+        .collect();
     assert_eq!(names.len(), 12);
-    let expected: Vec<String> = pages.iter().map(|p| kea_core::netpath::file_name(p).to_string()).collect();
+    let expected: Vec<String> = pages
+        .iter()
+        .map(|p| kea_core::netpath::file_name(p).to_string())
+        .collect();
     assert_eq!(names, expected);
     let mut sorted = names.clone();
     sorted.sort();
@@ -178,7 +196,11 @@ fn stitched_image_scales_down_when_it_would_exceed_the_height_limit() {
 
 #[test]
 fn image_extension_falls_back_to_the_content_type() {
-    for (ct, expected) in [(Some("image/png"), ".png"), (Some("image/webp"), ".webp"), (None, ".jpg")] {
+    for (ct, expected) in [
+        (Some("image/png"), ".png"),
+        (Some("image/webp"), ".webp"),
+        (None, ".jpg"),
+    ] {
         assert_eq!(image_extension(&[0, 1, 2, 3], ct, "https://example.com/a"), expected);
     }
 }
@@ -187,20 +209,41 @@ fn image_extension_falls_back_to_the_content_type() {
 fn image_extension_prefers_the_actual_bytes() {
     let d = Dir::new();
     let jpeg = std::fs::read(d.jpeg("x.jpg", 8, 8, RED)).unwrap();
-    assert_eq!(image_extension(&jpeg, Some("image/png"), "https://example.com/a.png"), ".jpg");
+    assert_eq!(
+        image_extension(&jpeg, Some("image/png"), "https://example.com/a.png"),
+        ".jpg"
+    );
 }
 
 #[test]
 fn merged_cbz_renames_entries_in_chapter_and_page_order() {
     let d = Dir::new();
-    let a = vec![d.jpeg("a1.jpg", 4, 4, RED), d.jpeg("a10.jpg", 4, 4, RED), d.jpeg("a2.jpg", 4, 4, RED)];
+    let a = vec![
+        d.jpeg("a1.jpg", 4, 4, RED),
+        d.jpeg("a10.jpg", 4, 4, RED),
+        d.jpeg("a2.jpg", 4, 4, RED),
+    ];
     let b = vec![d.png("b1.png", 4, 4, BLUE)];
     packaging::write_cbz(&a, &d.path("(1) a.cbz")).unwrap();
     packaging::write_cbz(&b, &d.path("(2) b.cbz")).unwrap();
-    let buf = packaging::merge_cbz(&[d.path("(1) a.cbz"), d.path("(2) b.cbz")], std::io::Cursor::new(Vec::new())).unwrap();
+    let buf = packaging::merge_cbz(
+        &[d.path("(1) a.cbz"), d.path("(2) b.cbz")],
+        std::io::Cursor::new(Vec::new()),
+    )
+    .unwrap();
     let mut archive = zip::ZipArchive::new(std::io::Cursor::new(buf.into_inner())).unwrap();
-    let names: Vec<String> = (0..archive.len()).map(|i| archive.by_index(i).unwrap().name().to_string()).collect();
-    assert_eq!(names, vec!["00001_00000.jpg", "00001_00001.jpg", "00001_00002.jpg", "00002_00000.png"]);
+    let names: Vec<String> = (0..archive.len())
+        .map(|i| archive.by_index(i).unwrap().name().to_string())
+        .collect();
+    assert_eq!(
+        names,
+        vec![
+            "00001_00000.jpg",
+            "00001_00001.jpg",
+            "00001_00002.jpg",
+            "00002_00000.png"
+        ]
+    );
     let mut second = Vec::new();
     archive.by_index(1).unwrap().read_to_end(&mut second).unwrap();
     assert_eq!(second, std::fs::read(&a[2]).unwrap(), "a2 sorts before a10");

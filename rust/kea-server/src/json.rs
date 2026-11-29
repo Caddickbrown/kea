@@ -17,10 +17,16 @@ pub struct NetFormatter {
 
 impl NetFormatter {
     pub fn compact() -> Self {
-        NetFormatter { indent: None, has_value: false }
+        NetFormatter {
+            indent: None,
+            has_value: false,
+        }
     }
     pub fn indented() -> Self {
-        NetFormatter { indent: Some(0), has_value: false }
+        NetFormatter {
+            indent: Some(0),
+            has_value: false,
+        }
     }
     fn newline<W: ?Sized + io::Write>(&self, w: &mut W) -> io::Result<()> {
         if let Some(level) = self.indent {
@@ -73,7 +79,7 @@ impl Formatter for NetFormatter {
         for (i, c) in fragment.char_indices() {
             let needs = !c.is_ascii() || matches!(c, '&' | '\'' | '+' | '<' | '>' | '`' | '\u{7f}');
             if needs {
-                w.write_all(fragment[start..i].as_bytes())?;
+                w.write_all(&fragment.as_bytes()[start..i])?;
                 let mut buf = [0u16; 2];
                 for u in c.encode_utf16(&mut buf) {
                     escape_unit(w, *u)?;
@@ -81,7 +87,7 @@ impl Formatter for NetFormatter {
                 start = i + c.len_utf8();
             }
         }
-        w.write_all(fragment[start..].as_bytes())
+        w.write_all(&fragment.as_bytes()[start..])
     }
 
     fn write_char_escape<W: ?Sized + io::Write>(&mut self, w: &mut W, escape: CharEscape) -> io::Result<()> {
@@ -282,7 +288,10 @@ mod tests {
     #[test]
     fn strings_are_escaped_like_dotnet() {
         let s = String::from_utf8(to_vec("a\"b\\c<d>&'+`\u{e9}\u{1F600}\n")).unwrap();
-        assert_eq!(s, r#""a\u0022b\\c\u003Cd\u003E\u0026\u0027\u002B\u0060\u00E9\uD83D\uDE00\n""#);
+        assert_eq!(
+            s,
+            r#""a\u0022b\\c\u003Cd\u003E\u0026\u0027\u002B\u0060\u00E9\uD83D\uDE00\n""#
+        );
     }
 
     #[test]

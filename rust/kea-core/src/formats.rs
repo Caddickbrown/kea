@@ -89,8 +89,14 @@ mod tests {
     fn parses_tokens_labels_and_names() {
         assert_eq!(SaveFormat::parse(Some("PDF")), Some(SaveFormat::Pdf));
         assert_eq!(SaveFormat::parse(Some("one-image")), Some(SaveFormat::OneImage));
-        assert_eq!(SaveFormat::parse(Some("merged CBZ (whole comic)")), Some(SaveFormat::MergedCbz));
-        assert_eq!(SaveFormat::parse(Some("multipleimages")), Some(SaveFormat::MultipleImages));
+        assert_eq!(
+            SaveFormat::parse(Some("merged CBZ (whole comic)")),
+            Some(SaveFormat::MergedCbz)
+        );
+        assert_eq!(
+            SaveFormat::parse(Some("multipleimages")),
+            Some(SaveFormat::MultipleImages)
+        );
         assert_eq!(SaveFormat::parse(Some(" ")), None);
         assert_eq!(SaveFormat::parse(None), None);
         assert_eq!(SaveFormat::parse(Some("tiff")), None);

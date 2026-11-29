@@ -52,7 +52,10 @@ async fn wait_turn(slot: &Mutex<Option<Instant>>, gap: Duration) {
 }
 
 fn headers() -> Vec<(&'static str, String)> {
-    vec![("User-Agent", AGENT.to_string()), ("Accept", "application/json".to_string())]
+    vec![
+        ("User-Agent", AGENT.to_string()),
+        ("Accept", "application/json".to_string()),
+    ]
 }
 
 /// Builds a chapter's title, e.g. "Ch. 12 - The Duel", "Vol. 2 Ch. 12" or "Oneshot".
@@ -98,9 +101,15 @@ pub fn parse_feed(body: &Value, seen: &mut HashSet<String>) -> (Vec<Chapter>, us
 
 /// Turns an at-home server answer into page links.
 pub fn parse_at_home(body: &Value) -> Result<Vec<String>, Error> {
-    let base = body["baseUrl"].as_str().ok_or_else(|| Error::msg("MangaDex gave no image server."))?;
-    let hash = body["chapter"]["hash"].as_str().ok_or_else(|| Error::msg("MangaDex gave no chapter hash."))?;
-    let files = body["chapter"]["data"].as_array().ok_or_else(|| Error::msg("MangaDex gave no page list."))?;
+    let base = body["baseUrl"]
+        .as_str()
+        .ok_or_else(|| Error::msg("MangaDex gave no image server."))?;
+    let hash = body["chapter"]["hash"]
+        .as_str()
+        .ok_or_else(|| Error::msg("MangaDex gave no chapter hash."))?;
+    let files = body["chapter"]["data"]
+        .as_array()
+        .ok_or_else(|| Error::msg("MangaDex gave no page list."))?;
     Ok(files
         .iter()
         .filter_map(Value::as_str)
@@ -115,7 +124,8 @@ impl MangaDex {
             wait_turn(&self.last_at_home, AT_HOME_GAP).await;
         }
         let text = http.get_text(url, &headers()).await?;
-        let v: Value = serde_json::from_str(&text).map_err(|_| Error::msg("MangaDex sent an answer Kea could not read."))?;
+        let v: Value =
+            serde_json::from_str(&text).map_err(|_| Error::msg("MangaDex sent an answer Kea could not read."))?;
         if v["result"].as_str() == Some("error") {
             let detail = v["errors"][0]["detail"].as_str().unwrap_or("unknown error");
             return Err(Error::msg(format!("MangaDex refused the request: {detail}")));
@@ -150,7 +160,9 @@ impl Source for MangaDex {
                     },
                 })
             }
-            _ => Err("not a MangaDex comic link \u{2014} use the comic's page, the one with /title/ in the address".into()),
+            _ => Err(
+                "not a MangaDex comic link \u{2014} use the comic's page, the one with /title/ in the address".into(),
+            ),
         }
     }
 
@@ -160,7 +172,11 @@ impl Source for MangaDex {
         let mut offset = 0;
         loop {
             progress(DownloadProgress::new(
-                format!("reading the chapter list of {} ({} so far)", series.name, chapters.len()),
+                format!(
+                    "reading the chapter list of {} ({} so far)",
+                    series.name,
+                    chapters.len()
+                ),
                 None,
             ));
             let url = format!(
@@ -192,7 +208,10 @@ impl Source for MangaDex {
         let body = self.get_json(http, &format!("{API}/at-home/server/{id}"), true).await?;
         let pages = parse_at_home(&body)?;
         if pages.is_empty() {
-            return Err(Error::msg(format!("No images found in chapter '{}' ({}).", chapter.name, chapter.url)));
+            return Err(Error::msg(format!(
+                "No images found in chapter '{}' ({}).",
+                chapter.name, chapter.url
+            )));
         }
         Ok(pages.into_iter().map(PageImage::new).collect())
     }

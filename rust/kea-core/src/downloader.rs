@@ -24,7 +24,10 @@ pub struct Downloader {
 }
 
 /// Runs a future unless the token fires first.
-async fn guard<T>(cancel: &CancellationToken, f: impl std::future::Future<Output = Result<T, Error>>) -> Result<T, Error> {
+async fn guard<T>(
+    cancel: &CancellationToken,
+    f: impl std::future::Future<Output = Result<T, Error>>,
+) -> Result<T, Error> {
     tokio::select! {
         biased;
         _ = cancel.cancelled() => Err(Error::Cancelled),
@@ -87,7 +90,10 @@ impl Default for Downloader {
 
 impl Downloader {
     pub fn new(http: Http) -> Self {
-        Downloader { http, continue_on_error: true }
+        Downloader {
+            http,
+            continue_on_error: true,
+        }
     }
 
     pub async fn download(
@@ -98,7 +104,9 @@ impl Downloader {
         cancel: &CancellationToken,
     ) -> Result<DownloadReport, Error> {
         if options.save_path.trim().is_empty() {
-            return Err(Error::msg("Please select a directory for saving. (Parameter 'options')"));
+            return Err(Error::msg(
+                "Please select a directory for saving. (Parameter 'options')",
+            ));
         }
         std::fs::create_dir_all(&options.save_path)?;
 
@@ -119,7 +127,11 @@ impl Downloader {
             let p = progress.clone();
             let listed = guard(cancel, source.chapters(&self.http, &job.series, &move |u| p(u))).await;
             match listed {
-                Ok(chapters) => resolved.push(Resolved { job: job.clone(), source, chapters }),
+                Ok(chapters) => resolved.push(Resolved {
+                    job: job.clone(),
+                    source,
+                    chapters,
+                }),
                 Err(e) if e.is_cancelled() || !self.continue_on_error => return Err(e),
                 Err(e) => results.push(ChapterResult {
                     comic: job.name().to_string(),
@@ -140,7 +152,8 @@ impl Downloader {
             .sum();
 
         if options.format.is_merged() {
-            self.download_merged(&resolved, options, &mut results, &progress, cancel, total).await?;
+            self.download_merged(&resolved, options, &mut results, &progress, cancel, total)
+                .await?;
             progress(DownloadProgress::new("done!", Some(1.0)));
             return Ok(DownloadReport { chapters: results });
         }
@@ -161,11 +174,26 @@ impl Downloader {
                 check(cancel)?;
                 let chapter = &r.chapters[i];
                 let number = (i + 1) as i32;
-                let base = if total == 0 { 0.0 } else { completed as f64 / total as f64 };
+                let base = if total == 0 {
+                    0.0
+                } else {
+                    completed as f64 / total as f64
+                };
                 let span = if total == 0 { 0.0 } else { 1.0 / total as f64 };
 
                 let outcome = self
-                    .download_chapter(r, chapter, number, &comic_name, &comic_dir, options, &progress, base, span, cancel)
+                    .download_chapter(
+                        r,
+                        chapter,
+                        number,
+                        &comic_name,
+                        &comic_dir,
+                        options,
+                        &progress,
+                        base,
+                        span,
+                        cancel,
+                    )
                     .await;
                 match outcome {
                     Ok(out) => results.push(ChapterResult {
@@ -192,7 +220,11 @@ impl Downloader {
                 completed += 1;
                 progress(DownloadProgress::new(
                     format!("finished chapter {number} of \"{}\"", r.job.name()),
-                    if total == 0 { None } else { Some(completed as f64 / total as f64) },
+                    if total == 0 {
+                        None
+                    } else {
+                        Some(completed as f64 / total as f64)
+                    },
                 ));
             }
         }
@@ -231,15 +263,31 @@ impl Downloader {
                     check(cancel)?;
                     let chapter = &r.chapters[i];
                     let number = (i + 1) as i32;
-                    let base = if total == 0 { 0.0 } else { completed as f64 / total as f64 };
+                    let base = if total == 0 {
+                        0.0
+                    } else {
+                        completed as f64 / total as f64
+                    };
                     let span = if total == 0 { 0.0 } else { 1.0 / total as f64 };
                     let chapter_scratch = netpath::combine(&scratch, &format!("{number:05}"));
                     std::fs::create_dir_all(&chapter_scratch)?;
 
                     let got = async {
                         let images = guard(cancel, r.source.images(&self.http, chapter)).await?;
-                        self.download_images(r, &images, chapter, &chapter_scratch, &comic_name, number, options, progress, base, span, cancel)
-                            .await
+                        self.download_images(
+                            r,
+                            &images,
+                            chapter,
+                            &chapter_scratch,
+                            &comic_name,
+                            number,
+                            options,
+                            progress,
+                            base,
+                            span,
+                            cancel,
+                        )
+                        .await
                     }
                     .await;
                     match got {
@@ -270,14 +318,22 @@ impl Downloader {
                     completed += 1;
                     progress(DownloadProgress::new(
                         format!("downloaded chapter {number} of \"{}\"", r.job.name()),
-                        if total == 0 { None } else { Some(completed as f64 / total as f64) },
+                        if total == 0 {
+                            None
+                        } else {
+                            Some(completed as f64 / total as f64)
+                        },
                     ));
                 }
                 if all_files.is_empty() {
                     return Ok(());
                 }
                 let label = naming::sanitize(Some(r.job.name()), "comic");
-                let ext = if options.format == SaveFormat::MergedCbz { ".cbz" } else { ".pdf" };
+                let ext = if options.format == SaveFormat::MergedCbz {
+                    ".cbz"
+                } else {
+                    ".pdf"
+                };
                 let output = naming::ensure_unique(&netpath::combine(&comic_dir, &format!("{label}{ext}")))?;
                 progress(DownloadProgress::new(
                     format!("writing {}", netpath::file_name(&output)),
@@ -333,12 +389,18 @@ impl Downloader {
 
         let uses_own_folder = options.chapter_folders || options.format != SaveFormat::MultipleImages;
         let is_scratch = options.format != SaveFormat::MultipleImages;
-        let image_dir = if uses_own_folder { netpath::combine(comic_dir, &label) } else { comic_dir.to_string() };
+        let image_dir = if uses_own_folder {
+            netpath::combine(comic_dir, &label)
+        } else {
+            comic_dir.to_string()
+        };
         std::fs::create_dir_all(&image_dir)?;
 
         let result = async {
             let files = self
-                .download_images(r, &images, chapter, &image_dir, comic_name, number, options, progress, base, span, cancel)
+                .download_images(
+                    r, &images, chapter, &image_dir, comic_name, number, options, progress, base, span, cancel,
+                )
                 .await?;
             let (ext, verb) = match options.format {
                 SaveFormat::MultipleImages => return Ok(image_dir.clone()),
@@ -348,7 +410,10 @@ impl Downloader {
                 _ => return Err(Error::msg("Unknown save format.")),
             };
             let output = naming::ensure_unique(&netpath::combine(comic_dir, &format!("{label}{ext}")))?;
-            progress(DownloadProgress::new(format!("{verb} {}", netpath::file_name(&output)), Some(base)));
+            progress(DownloadProgress::new(
+                format!("{verb} {}", netpath::file_name(&output)),
+                Some(base),
+            ));
             let (format, out, max_h) = (options.format, output.clone(), options.max_stitched_height);
             tokio::task::spawn_blocking(move || match format {
                 SaveFormat::Pdf => pdf::write_files(&files, &out),
@@ -361,7 +426,11 @@ impl Downloader {
         }
         .await;
 
-        if is_scratch && uses_own_folder && !paths_equal(&image_dir, comic_dir) && std::path::Path::new(&image_dir).is_dir() {
+        if is_scratch
+            && uses_own_folder
+            && !paths_equal(&image_dir, comic_dir)
+            && std::path::Path::new(&image_dir).is_dir()
+        {
             let _ = std::fs::remove_dir_all(&image_dir);
         }
         result
@@ -417,27 +486,34 @@ impl Downloader {
         let display = r.job.name();
 
         let outcomes: Vec<(usize, Result<String, Error>)> = stream::iter(0..count)
-            .map(|index| -> futures::future::BoxFuture<'_, (usize, Result<String, Error>)> {
-                let done = &done;
-                let image = &images[index];
-                Box::pin(async move {
-                    let res = async {
-                        let (bytes, content_type) = self.image_with_retry(r.source.as_ref(), chapter, image, cancel).await?;
-                        let bytes = r.source.finish_image(image, bytes)?;
-                        let ext = image_extension(&bytes, content_type.as_deref(), &image.url);
-                        let path = netpath::combine(image_dir, &naming::image_file_name(comic_name, number, index, &ext));
-                        guard(cancel, async { tokio::fs::write(&path, &bytes).await.map_err(Error::from) }).await?;
-                        let d = done.fetch_add(1, Ordering::SeqCst) + 1;
-                        progress(DownloadProgress::new(
-                            format!("downloading image {d} of {count} of chapter {number} of \"{display}\""),
-                            Some(base + span * d as f64 / count as f64),
-                        ));
-                        Ok(path)
-                    }
-                    .await;
-                    (index, res)
-                })
-            })
+            .map(
+                |index| -> futures::future::BoxFuture<'_, (usize, Result<String, Error>)> {
+                    let done = &done;
+                    let image = &images[index];
+                    Box::pin(async move {
+                        let res = async {
+                            let (bytes, content_type) =
+                                self.image_with_retry(r.source.as_ref(), chapter, image, cancel).await?;
+                            let bytes = r.source.finish_image(image, bytes)?;
+                            let ext = image_extension(&bytes, content_type.as_deref(), &image.url);
+                            let path =
+                                netpath::combine(image_dir, &naming::image_file_name(comic_name, number, index, &ext));
+                            guard(cancel, async {
+                                tokio::fs::write(&path, &bytes).await.map_err(Error::from)
+                            })
+                            .await?;
+                            let d = done.fetch_add(1, Ordering::SeqCst) + 1;
+                            progress(DownloadProgress::new(
+                                format!("downloading image {d} of {count} of chapter {number} of \"{display}\""),
+                                Some(base + span * d as f64 / count as f64),
+                            ));
+                            Ok(path)
+                        }
+                        .await;
+                        (index, res)
+                    })
+                },
+            )
             .buffer_unordered(concurrency)
             .collect()
             .await;

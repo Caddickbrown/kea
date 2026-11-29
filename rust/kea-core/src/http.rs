@@ -38,7 +38,9 @@ fn status_error(status: reqwest::StatusCode) -> Error {
 
 fn send_error(e: reqwest::Error) -> Error {
     if e.is_timeout() {
-        return Error::msg("The request was canceled due to the configured HttpClient.Timeout of 100 seconds elapsing.");
+        return Error::msg(
+            "The request was canceled due to the configured HttpClient.Timeout of 100 seconds elapsing.",
+        );
     }
     let mut msg = e.to_string();
     let mut source = std::error::Error::source(&e);
@@ -93,11 +95,7 @@ impl Http {
     }
 
     /// Fetches bytes, with the response's media type when it gave one.
-    pub async fn get_bytes(
-        &self,
-        url: &str,
-        headers: &[(&str, String)],
-    ) -> Result<(Vec<u8>, Option<String>), Error> {
+    pub async fn get_bytes(&self, url: &str, headers: &[(&str, String)]) -> Result<(Vec<u8>, Option<String>), Error> {
         let resp = self.request(url, headers).send().await.map_err(send_error)?;
         if !resp.status().is_success() {
             return Err(status_error(resp.status()));

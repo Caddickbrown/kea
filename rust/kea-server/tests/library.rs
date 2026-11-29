@@ -14,20 +14,37 @@ struct Fixture {
 fn fixture() -> Fixture {
     let base = tempfile::tempdir().unwrap();
     // Canonical path, as GetFullPath would give (macOS /var -> /private/var is a symlink).
-    let base_path = std::fs::canonicalize(base.path()).unwrap().to_string_lossy().into_owned();
+    let base_path = std::fs::canonicalize(base.path())
+        .unwrap()
+        .to_string_lossy()
+        .into_owned();
     let root = format!("{base_path}/library");
     std::fs::create_dir_all(format!("{root}/Some Comic")).unwrap();
     std::fs::write(format!("{root}/Some Comic/(1) First.pdf"), "pdf").unwrap();
     let secret = format!("{base_path}/secret.txt");
     std::fs::write(&secret, "do not serve this").unwrap();
     let lib = Library::new(&root).unwrap();
-    Fixture { _base: base, root, secret, lib }
+    Fixture {
+        _base: base,
+        root,
+        secret,
+        lib,
+    }
 }
 
 #[test]
 fn try_resolve_refuses_traversal_out_of_the_root() {
     let f = fixture();
-    for p in ["../secret.txt", "../../secret.txt", "Some Comic/../../secret.txt", "./../secret.txt", "..", "../", "\\..\\secret.txt", "Some Comic/../../"] {
+    for p in [
+        "../secret.txt",
+        "../../secret.txt",
+        "Some Comic/../../secret.txt",
+        "./../secret.txt",
+        "..",
+        "../",
+        "\\..\\secret.txt",
+        "Some Comic/../../",
+    ] {
         assert!(f.lib.resolve(Some(p)).is_none(), "{p}");
     }
 }
@@ -46,11 +63,23 @@ fn try_resolve_treats_a_leading_slash_as_root_relative() {
 fn try_resolve_never_yields_a_path_outside_the_root() {
     let f = fixture();
     for p in [
-        "../secret.txt", "/etc/passwd", "..%2f..%2fsecret.txt", "....//....//secret.txt", "Some Comic/../../secret.txt",
-        "./././../secret.txt", "~/secret.txt", "C:\\Windows\\system32\\config\\sam", "\\\\server\\share\\file", ".", "Some Comic/.",
+        "../secret.txt",
+        "/etc/passwd",
+        "..%2f..%2fsecret.txt",
+        "....//....//secret.txt",
+        "Some Comic/../../secret.txt",
+        "./././../secret.txt",
+        "~/secret.txt",
+        "C:\\Windows\\system32\\config\\sam",
+        "\\\\server\\share\\file",
+        ".",
+        "Some Comic/.",
     ] {
         if let Some(r) = f.lib.resolve(Some(p)) {
-            assert!(r == f.root || r.starts_with(&format!("{}/", f.root)), "'{p}' resolved to '{r}'");
+            assert!(
+                r == f.root || r.starts_with(&format!("{}/", f.root)),
+                "'{p}' resolved to '{r}'"
+            );
         }
     }
 }
@@ -71,7 +100,11 @@ fn try_resolve_treats_empty_path_as_the_root() {
 #[test]
 fn try_resolve_allows_paths_inside_the_root() {
     let f = fixture();
-    assert!(f.lib.resolve(Some("Some Comic/(1) First.pdf")).unwrap().starts_with(&f.root));
+    assert!(f
+        .lib
+        .resolve(Some("Some Comic/(1) First.pdf"))
+        .unwrap()
+        .starts_with(&f.root));
 }
 
 #[test]
@@ -150,7 +183,12 @@ fn delete_removes_files_and_folders_inside_the_root() {
 
 #[test]
 fn content_type_for_maps_the_formats_kea_produces() {
-    for (n, t) in [("a.pdf", "application/pdf"), ("a.cbz", "application/vnd.comicbook+zip"), ("a.png", "image/png"), ("a.unknown", "application/octet-stream")] {
+    for (n, t) in [
+        ("a.pdf", "application/pdf"),
+        ("a.cbz", "application/vnd.comicbook+zip"),
+        ("a.png", "image/png"),
+        ("a.unknown", "application/octet-stream"),
+    ] {
         assert_eq!(content_type_for(n), t);
     }
 }
@@ -161,6 +199,13 @@ fn listing_sorts_naturally() {
     for n in ["(10) b.pdf", "(2) a.pdf", "(1) c.pdf"] {
         std::fs::write(format!("{}/Some Comic/{n}", f.root), "x").unwrap();
     }
-    let names: Vec<String> = f.lib.list(Some("Some Comic")).unwrap().entries.into_iter().map(|e| e.name).collect();
+    let names: Vec<String> = f
+        .lib
+        .list(Some("Some Comic"))
+        .unwrap()
+        .entries
+        .into_iter()
+        .map(|e| e.name)
+        .collect();
     assert_eq!(names, vec!["(1) c.pdf", "(1) First.pdf", "(2) a.pdf", "(10) b.pdf"]);
 }

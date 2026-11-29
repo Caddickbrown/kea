@@ -10,8 +10,8 @@ use crate::netpath;
 const ALWAYS_INVALID: [char; 9] = ['<', '>', ':', '"', '/', '\\', '|', '?', '*'];
 
 const RESERVED_STEMS: [&str; 22] = [
-    "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8",
-    "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+    "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9", "LPT1", "LPT2",
+    "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
 ];
 
 /// Longest name this will emit, leaving room for extensions and parent paths.
@@ -54,11 +54,7 @@ pub fn sanitize(name: Option<&str>, fallback: &str) -> String {
     }
 
     // Split on spaces, trim each piece, drop empty ones, join with single spaces.
-    let cleaned: Vec<&str> = builder
-        .split(' ')
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .collect();
+    let cleaned: Vec<&str> = builder.split(' ').map(str::trim).filter(|s| !s.is_empty()).collect();
     let mut cleaned = trim_end_dots_spaces(&cleaned.join(" ")).to_string();
 
     if utf16_len(&cleaned) > MAX_LENGTH {

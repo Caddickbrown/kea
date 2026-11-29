@@ -1,0 +1,524 @@
+{
+ "urls": [
+  "https://www.webtoons.com/en/action/hero-killer/list?title_no=2745",
+  "https://m.webtoons.com/en/action/hero-killer/list?title_no=2745",
+  "https://webtoons.com/en/action/hero-killer/list/?title_no=2745",
+  "HTTPS://WWW.WEBTOONS.COM/EN/Action/Hero-Killer/LIST?TITLE_NO=2745",
+  "https://www.webtoons.com/en/action/hero-killer/list?title_no=2745&page=4&from=search",
+  "https://www.webtoons.com/en/action/hero-killer/list?page=4&title_no=2745",
+  "https://www.webtoons.com/en/action/hero-killer/list?title_no=abc&title_no=7",
+  "https://www.webtoons.com/en/action/hero-killer/list?title_no=+12",
+  "https://www.webtoons.com/en/action/hero-killer/list?title_no=-3",
+  "https://www.webtoons.com/en/action/hero-killer/list?title_no=99999999999",
+  "https://www.webtoons.com/en/action/hero-killer/list?title_no=0",
+  "https://www.webtoons.com/en/action/hero-killer/list",
+  "https://www.webtoons.com/en/action/hero-killer/episode-1/viewer?title_no=2745&episode_no=1",
+  "https://www.webtoons.com/en/canvas/step-by-step/list?title_no=1127362",
+  "https://www.webtoons.com:443/en/action/x/list?title_no=1",
+  "http://www.webtoons.com/en/action/x/list?title_no=1#top",
+  "  https://www.webtoons.com/en/action/x/list?title_no=1  ",
+  "https://www.webtoons.com/zh-hant/drama/x-y_z/list?title_no=5",
+  "ftp://www.webtoons.com/en/action/x/list?title_no=1",
+  "https://example.com/en/action/x/list?title_no=1",
+  "https://evilwebtoons.com/en/action/x/list?title_no=1",
+  "https://www.webtoons.com.evil.com/en/action/x/list?title_no=1",
+  "not a url",
+  "",
+  "   ",
+  null,
+  "/en/action/x/list?title_no=1",
+  "www.webtoons.com/en/action/x/list?title_no=1",
+  "mailto:someone@webtoons.com"
+ ],
+ "sanitize": [
+  [
+   "Ep 3: The Fall?",
+   "untitled"
+  ],
+  [
+   "a/b\\c",
+   "untitled"
+  ],
+  [
+   "star*name",
+   "untitled"
+  ],
+  [
+   "<angle>",
+   "untitled"
+  ],
+  [
+   "Chapter One.  ",
+   "untitled"
+  ],
+  [
+   "CON",
+   "untitled"
+  ],
+  [
+   "nul.txt",
+   "untitled"
+  ],
+  [
+   "con.tar.gz",
+   "untitled"
+  ],
+  [
+   "COM1",
+   "untitled"
+  ],
+  [
+   "///",
+   "untitled"
+  ],
+  [
+   "a\u0001bcd",
+   "untitled"
+  ],
+  [
+   "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "untitled"
+  ],
+  [
+   "ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ...",
+   "untitled"
+  ],
+  [
+   "  \t lead and trail \n ",
+   "untitled"
+  ],
+  [
+   "tab\tinside",
+   "untitled"
+  ],
+  [
+   "nbsp  inside",
+   "untitled"
+  ],
+  [
+   "日本語：タイトル？",
+   "untitled"
+  ],
+  [
+   "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+   "untitled"
+  ],
+  [
+   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa😀",
+   "untitled"
+  ],
+  [
+   null,
+   "fallback"
+  ],
+  [
+   "   ",
+   "fallback"
+  ],
+  [
+   "...",
+   "fallback"
+  ],
+  [
+   ". .",
+   "fallback"
+  ],
+  [
+   ".hidden",
+   "fallback"
+  ],
+  [
+   "LPT9",
+   "fallback"
+  ],
+  [
+   "lpt10",
+   "fallback"
+  ],
+  [
+   "Ünïcödé Ñame",
+   "fallback"
+  ]
+ ],
+ "chapterLabel": [
+  [
+   7,
+   "The Big Fight"
+  ],
+  [
+   1,
+   null
+  ],
+  [
+   2,
+   ""
+  ],
+  [
+   3,
+   "???"
+  ],
+  [
+   10,
+   "Ep. 10: Finale."
+  ],
+  [
+   4,
+   "CON"
+  ],
+  [
+   5,
+   "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  ]
+ ],
+ "imageFileName": [
+  [
+   "comic",
+   1,
+   0,
+   ".jpg"
+  ],
+  [
+   "comic",
+   1,
+   11,
+   "png"
+  ],
+  [
+   "Ep: 3?",
+   12,
+   9999,
+   ".webp"
+  ],
+  [
+   "",
+   2,
+   10000,
+   ".jpg"
+  ],
+  [
+   "CON",
+   1,
+   1,
+   ".jpg"
+  ],
+  [
+   "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   3,
+   5,
+   ".gif"
+  ]
+ ],
+ "ensureUnique": [
+  "a.pdf",
+  "b.",
+  "c",
+  "new.pdf",
+  "a (2).pdf",
+  ".dot"
+ ],
+ "formats": [
+  "pdf",
+  "PDF",
+  "cbz",
+  "images",
+  "one-image",
+  "merged-cbz",
+  "merged-pdf",
+  "PDF file",
+  "multiple images",
+  "MultipleImages",
+  "mergedpdf",
+  "one image (may be lower in quality)",
+  "tiff",
+  "",
+  " ",
+  null,
+  " pdf"
+ ],
+ "sort": [
+  [
+   "(10) b",
+   "(2) a",
+   "(1) c",
+   "(1) First",
+   "(01) zero",
+   "(001) more"
+  ],
+  [
+   "ep9",
+   "ep10",
+   "Ep1",
+   "ep01",
+   "EP2",
+   "ep 3"
+  ],
+  [
+   "a10b2",
+   "a10b10",
+   "a2b100",
+   "a",
+   "A",
+   "a0"
+  ],
+  [
+   "99999999999999999999 big",
+   "100000000000000000000 bigger",
+   "9 small"
+  ],
+  [
+   "x١٢",
+   "x13",
+   "x٣",
+   "x2",
+   "x１０",
+   "x９"
+  ],
+  [
+   "Ä",
+   "a",
+   "B",
+   "_under",
+   "~tilde",
+   "Zed",
+   "ß",
+   "SS"
+  ],
+  [
+   "c.cbz",
+   "c (2).cbz",
+   "c (10).cbz",
+   "c.CBZ"
+  ]
+ ],
+ "listHtml": [
+  "webtoons/list.html",
+  "webtoons/list-tricky.html",
+  "webtoons/list-fallback.html",
+  "webtoons/images-tricky.html"
+ ],
+ "imageHtml": [
+  "webtoons/viewer.html",
+  "webtoons/images-tricky.html",
+  "webtoons/images-fallback.html",
+  "webtoons/list.html"
+ ],
+ "jsonStrings": [
+  "plain",
+  "quote\"back\\slash/slash",
+  "<script>&'+`",
+  "tab\tnew\nline\rcr\bbs\ffeed",
+  "\u0001\u001f",
+  "é日本😀",
+  "  ",
+  "~!@#$%^*()_=-{}[]|;:,.?"
+ ],
+ "jsonDoubles": [
+  0,
+  1,
+  0.5,
+  0.1,
+  0.3333333333333333,
+  0.6666666666666666,
+  0.30000000000000004,
+  0.0001,
+  1e-05,
+  3.3333333333333335e-05,
+  0.12345678901234568,
+  1e-07,
+  0.9999999999999999
+ ],
+ "jsonDates": [
+  "2026-11-29T19:00:00+00:00",
+  "2026-11-29T19:00:00.1234567+00:00",
+  "2026-11-29T19:00:00.1000000+00:00",
+  "2026-11-29T19:00:00.0000001Z",
+  "2026-01-02T03:04:05.5+01:30",
+  "0001-01-01T00:00:00+00:00"
+ ],
+ "fullPath": [
+  "/lib/a/..",
+  "/lib/..",
+  "/lib/a/../",
+  "/lib/./a",
+  "/lib//a",
+  "/lib/a/.",
+  "/lib/../../x",
+  "/lib/....//x",
+  "/lib/a/b/../../c",
+  "/",
+  "//",
+  "/lib/.../x",
+  "/lib/a/..b",
+  "/lib/a/.b/",
+  "/lib/a./.."
+ ],
+ "relativePath": [
+  [
+   "/lib",
+   "/lib"
+  ],
+  [
+   "/lib",
+   "/lib/a/b"
+  ],
+  [
+   "/lib",
+   "/other/x"
+  ],
+  [
+   "/lib",
+   "/library2"
+  ],
+  [
+   "/lib/",
+   "/lib/a"
+  ],
+  [
+   "/lib",
+   "/lib/a/"
+  ],
+  [
+   "/lib/a",
+   "/lib"
+  ],
+  [
+   "/lib/a/b",
+   "/lib/c/d"
+  ],
+  [
+   "/",
+   "/x"
+  ]
+ ],
+ "directoryName": [
+  "/lib/a",
+  "/lib",
+  "/",
+  "/lib/a/",
+  "/lib//a",
+  "a",
+  "a/b",
+  "/lib/a.b/c.d",
+  "/x/.hidden",
+  "/x/y.",
+  "/x/y.tar.gz"
+ ],
+ "resolve": [
+  null,
+  "",
+  "/",
+  "  ",
+  "Some Comic",
+  "Some Comic/(1) First.pdf",
+  "/Some Comic",
+  "//Some Comic//",
+  "Some Comic/../Some Comic",
+  "../secret.txt",
+  "../../secret.txt",
+  "Some Comic/../../secret.txt",
+  "./../secret.txt",
+  "..",
+  "../",
+  "\\..\\secret.txt",
+  "Some Comic/../../",
+  "/etc/passwd",
+  "//etc/passwd",
+  "..%2f..%2fsecret.txt",
+  "....//....//secret.txt",
+  "./././../secret.txt",
+  "~/secret.txt",
+  "C:\\Windows\\system32",
+  "\\\\server\\share\\file",
+  ".",
+  "Some Comic/.",
+  "Some Comic/..",
+  "a/b/../..",
+  "escape",
+  "escape/secret.txt",
+  "linked.txt",
+  "Some Comic/(1) First.pdf\u0000.png",
+  "Missing/x.pdf",
+  "SOME COMIC",
+  "Some Comic\\(1) First.pdf",
+  ".kea-state",
+  "Some Comic/.kea-meta.json"
+ ],
+ "listing": [
+  null,
+  "",
+  "Some Comic",
+  "Sorted",
+  "Missing",
+  "../",
+  "escape",
+  "Some Comic/(1) First.pdf",
+  "Some Comic/.."
+ ],
+ "meta": [
+  "{\"url\":\"https://x\",\"format\":\"cbz\",\"comicFolders\":true,\"chapterFolders\":false,\"lastChapter\":3,\"recheckIntervalDays\":7,\"lastCheckedAt\":\"2026-11-01T10:00:00.5+00:00\"}",
+  "{\"URL\":\"https://x\",\"LastChapter\":2}",
+  "{\"url\":\"https://x\",\"lastCheckedAt\":null}",
+  "{}",
+  "{\"url\":\"é<>&\"}",
+  "not json",
+  "{\"lastChapter\":\"3\"}",
+  "{\"lastChapter\":3.0}"
+ ],
+ "imageExtension": [
+  [
+   "00010203",
+   "image/png",
+   "https://example.com/a"
+  ],
+  [
+   "00010203",
+   "image/webp",
+   "https://example.com/a"
+  ],
+  [
+   "00010203",
+   null,
+   "https://example.com/a"
+  ],
+  [
+   "00010203",
+   "IMAGE/JPEG",
+   "https://example.com/a"
+  ],
+  [
+   "00010203",
+   "text/html",
+   "https://example.com/a.jpeg"
+  ],
+  [
+   "00010203",
+   null,
+   "https://example.com/dir.x/a"
+  ],
+  [
+   "ffd8ff00",
+   "image/png",
+   "https://example.com/a.png"
+  ],
+  [
+   "89504e470d0a1a0a",
+   null,
+   "https://example.com/a"
+  ],
+  [
+   "474946383961",
+   null,
+   "https://example.com/a"
+  ],
+  [
+   "524946460000000057454250",
+   null,
+   "https://example.com/a"
+  ],
+  [
+   "",
+   null,
+   "https://example.com/a.b.c?x=1.png"
+  ]
+ ]
+}

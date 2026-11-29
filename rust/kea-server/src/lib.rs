@@ -12,7 +12,11 @@ use std::sync::Arc;
 use tokio_util::sync::CancellationToken;
 
 /// Builds the whole app: library, queue, workers and routes.
-pub fn build(options: config::KeaOptions, wwwroot: &str, stopping: CancellationToken) -> std::io::Result<(axum::Router, Arc<routes::AppState>)> {
+pub fn build(
+    options: config::KeaOptions,
+    wwwroot: &str,
+    stopping: CancellationToken,
+) -> std::io::Result<(axum::Router, Arc<routes::AppState>)> {
     let library = Arc::new(library::Library::new(&options.library_path)?);
     let queue = jobs::JobQueue::new(options.clone());
     queue.start(library.clone(), stopping.clone());
@@ -22,6 +26,7 @@ pub fn build(options: config::KeaOptions, wwwroot: &str, stopping: CancellationT
         library,
         queue,
         stopping,
+        wwwroot: wwwroot.to_string(),
     });
     Ok((routes::router(state.clone(), wwwroot), state))
 }

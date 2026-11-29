@@ -16,7 +16,6 @@ use kea_core::{natural, netpath, packaging, SaveFormat};
 use serde::Serialize;
 use serde_json::json;
 use tokio_util::sync::CancellationToken;
-use tower_http::services::ServeDir;
 use uuid::Uuid;
 
 use crate::access::{self, AccessControl, AccessDecision};
@@ -31,6 +30,8 @@ pub struct AppState {
     pub library: Arc<Library>,
     pub queue: Arc<JobQueue>,
     pub stopping: CancellationToken,
+    /// Where the built web UI lives.
+    pub wwwroot: String,
 }
 
 type AppStateRef = State<Arc<AppState>>;
@@ -40,7 +41,8 @@ const JSON_TYPE: &str = "application/json; charset=utf-8";
 fn json_response<T: Serialize + ?Sized>(status: StatusCode, value: &T) -> Response {
     let mut r = Response::new(Body::from(json::to_vec(value)));
     *r.status_mut() = status;
-    r.headers_mut().insert(header::CONTENT_TYPE, HeaderValue::from_static(JSON_TYPE));
+    r.headers_mut()
+        .insert(header::CONTENT_TYPE, HeaderValue::from_static(JSON_TYPE));
     r
 }
 
@@ -116,7 +118,10 @@ async fn guard(State(state): AppStateRef, req: Request, next: Next) -> Response 
     } else {
         "This server only answers local requests. Set an access token to use it remotely."
     };
-    json_response(StatusCode::UNAUTHORIZED, &json!({ "error": message, "reason": decision.name() }))
+    json_response(
+        StatusCode::UNAUTHORIZED,
+        &json!({ "error": message, "reason": decision.name() }),
+    )
 }
 
 async fn config(State(state): AppStateRef, req: Request) -> Response {
@@ -221,7 +226,9 @@ fn job_id(id: &str) -> Option<Uuid> {
 }
 
 async fn get_job(State(state): AppStateRef, UrlPath(id): UrlPath<String>) -> Response {
-    let Some(id) = job_id(&id) else { return error(StatusCode::BAD_REQUEST, "Not a job id.") };
+    let Some(id) = job_id(&id) else {
+        return error(StatusCode::BAD_REQUEST, "Not a job id.");
+    };
     match state.queue.get(id) {
         Some(job) => ok(&job),
         None => error(StatusCode::NOT_FOUND, "No such job."),
@@ -229,7 +236,9 @@ async fn get_job(State(state): AppStateRef, UrlPath(id): UrlPath<String>) -> Res
 }
 
 async fn cancel_job(State(state): AppStateRef, UrlPath(id): UrlPath<String>) -> Response {
-    let Some(id) = job_id(&id) else { return error(StatusCode::BAD_REQUEST, "Not a job id.") };
+    let Some(id) = job_id(&id) else {
+        return error(StatusCode::BAD_REQUEST, "Not a job id.");
+    };
     if state.queue.cancel(id) {
         ok(&json!({ "ok": true }))
     } else {
@@ -238,7 +247,9 @@ async fn cancel_job(State(state): AppStateRef, UrlPath(id): UrlPath<String>) -> 
 }
 
 async fn delete_job(State(state): AppStateRef, UrlPath(id): UrlPath<String>) -> Response {
-    let Some(id) = job_id(&id) else { return error(StatusCode::BAD_REQUEST, "Not a job id.") };
+    let Some(id) = job_id(&id) else {
+        return error(StatusCode::BAD_REQUEST, "Not a job id.");
+    };
     if state.queue.remove(id) {
         ok(&json!({ "ok": true }))
     } else {
@@ -284,11 +295,31 @@ async fn library_delete(State(state): AppStateRef, uri: Uri) -> Response {
 
 /// `Content-Disposition` as ASP.NET writes it for a named download.
 pub fn content_disposition(name: &str) -> String {
-    let ascii: String = name.chars().map(|c| if c.is_ascii() && !c.is_ascii_control() { c } else { '_' }).collect();
+    let ascii: String = name
+        .chars()
+        .map(|c| if c.is_ascii() && !c.is_ascii_control() { c } else { '_' })
+        .collect();
     let needs_quotes = ascii.chars().any(|c| " ()<>@,;:\\\"/[]?={}\t".contains(c));
-    let plain = if needs_quotes { format!("\"{}\"", ascii.replace('\\', "\\\\").replace('"', "\\\"")) } else { ascii };
-    let star = access::escape_cookie(name);
+    let plain = if needs_quotes {
+        format!("\"{}\"", ascii.replace('\\', "\\\\").replace('"', "\\\""))
+    } else {
+        ascii
+    };
+    let star = encode_5987(name);
     format!("attachment; filename={plain}; filename*=UTF-8''{star}")
+}
+
+/// RFC 5987 encoding, keeping `attr-char` as .NET does.
+fn encode_5987(name: &str) -> String {
+    let mut out = String::new();
+    for b in name.bytes() {
+        if b.is_ascii_alphanumeric() || b"!#$&+-.^_`|~".contains(&b) {
+            out.push(b as char);
+        } else {
+            out.push_str(&format!("%{b:02X}"));
+        }
+    }
+    out
 }
 
 /// Parses a single `bytes=` range against a file length.
@@ -307,7 +338,11 @@ fn parse_range(value: &str, len: u64) -> Option<Result<(u64, u64), ()>> {
         (len.saturating_sub(n), len.saturating_sub(1))
     } else {
         let start: u64 = a.parse().ok()?;
-        let end: u64 = if b.is_empty() { len.saturating_sub(1) } else { b.parse::<u64>().ok()?.min(len.saturating_sub(1)) };
+        let end: u64 = if b.is_empty() {
+            len.saturating_sub(1)
+        } else {
+            b.parse::<u64>().ok()?.min(len.saturating_sub(1))
+        };
         if start >= len || (!b.is_empty() && b.parse::<u64>().ok()? < start) {
             return Some(Err(()));
         }
@@ -322,8 +357,12 @@ fn parse_range(value: &str, len: u64) -> Option<Result<(u64, u64), ()>> {
 /// Sends a file with ranges and Last-Modified, like `Results.File(..., enableRangeProcessing: true)`.
 async fn send_file(path: &str, content_type: &str, name: &str, headers: &HeaderMap, ranges: bool) -> Response {
     use tokio::io::{AsyncReadExt, AsyncSeekExt};
-    let Ok(mut file) = tokio::fs::File::open(path).await else { return bare(StatusCode::NOT_FOUND) };
-    let Ok(meta) = file.metadata().await else { return bare(StatusCode::NOT_FOUND) };
+    let Ok(mut file) = tokio::fs::File::open(path).await else {
+        return bare(StatusCode::NOT_FOUND);
+    };
+    let Ok(meta) = file.metadata().await else {
+        return bare(StatusCode::NOT_FOUND);
+    };
     let len = meta.len();
     let modified = meta.modified().ok();
 
@@ -338,9 +377,12 @@ async fn send_file(path: &str, content_type: &str, name: &str, headers: &HeaderM
                 }
                 Some(Err(())) => {
                     let mut r = bare(StatusCode::RANGE_NOT_SATISFIABLE);
+                    let h = r.headers_mut();
                     if let Ok(v) = HeaderValue::from_str(&format!("bytes */{len}")) {
-                        r.headers_mut().insert(header::CONTENT_RANGE, v);
+                        h.insert(header::CONTENT_RANGE, v);
                     }
+                    file_headers(h, content_type, Some(name), modified, None);
+                    h.insert(header::CONTENT_LENGTH, HeaderValue::from(0));
                     return r;
                 }
                 None => {}
@@ -359,19 +401,11 @@ async fn send_file(path: &str, content_type: &str, name: &str, headers: &HeaderM
     let mut r = Response::new(Body::from_stream(stream));
     *r.status_mut() = status;
     let h = r.headers_mut();
-    h.insert(header::CONTENT_TYPE, HeaderValue::from_str(content_type).unwrap_or(HeaderValue::from_static("application/octet-stream")));
+    file_headers(h, content_type, Some(name), if ranges { modified } else { None }, None);
+    if !ranges {
+        h.remove(header::ACCEPT_RANGES);
+    }
     h.insert(header::CONTENT_LENGTH, HeaderValue::from(count));
-    if let Ok(v) = HeaderValue::from_str(&content_disposition(name)) {
-        h.insert(header::CONTENT_DISPOSITION, v);
-    }
-    if ranges {
-        h.insert(header::ACCEPT_RANGES, HeaderValue::from_static("bytes"));
-        if let Some(m) = modified {
-            if let Ok(v) = HeaderValue::from_str(&httpdate::fmt_http_date(m)) {
-                h.insert(header::LAST_MODIFIED, v);
-            }
-        }
-    }
     if let Some((a, b)) = range {
         if let Ok(v) = HeaderValue::from_str(&format!("bytes {a}-{b}/{len}")) {
             h.insert(header::CONTENT_RANGE, v);
@@ -380,11 +414,164 @@ async fn send_file(path: &str, content_type: &str, name: &str, headers: &HeaderM
     r
 }
 
+/// Content type, disposition, ranges, Last-Modified and ETag, as ASP.NET sets them.
+fn file_headers(
+    h: &mut HeaderMap,
+    content_type: &str,
+    name: Option<&str>,
+    modified: Option<std::time::SystemTime>,
+    etag: Option<String>,
+) {
+    h.insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_str(content_type).unwrap_or(HeaderValue::from_static("application/octet-stream")),
+    );
+    if let Some(name) = name {
+        if let Ok(v) = HeaderValue::from_str(&content_disposition(name)) {
+            h.insert(header::CONTENT_DISPOSITION, v);
+        }
+    }
+    h.insert(header::ACCEPT_RANGES, HeaderValue::from_static("bytes"));
+    if let Some(m) = modified {
+        if let Ok(v) = HeaderValue::from_str(&httpdate::fmt_http_date(m)) {
+            h.insert(header::LAST_MODIFIED, v);
+        }
+    }
+    if let Some(e) = etag.and_then(|e| HeaderValue::from_str(&e).ok()) {
+        h.insert(header::ETAG, e);
+    }
+}
+
+/// The content types ASP.NET's static file provider gives the files the web UI is made of.
+/// Like ASP.NET, a file of any other type is not served.
+fn static_content_type(path: &str) -> Option<&'static str> {
+    Some(match netpath::extension(path).to_lowercase().as_str() {
+        ".html" | ".htm" => "text/html",
+        ".js" | ".mjs" => "text/javascript",
+        ".css" => "text/css",
+        ".svg" => "image/svg+xml",
+        ".png" => "image/png",
+        ".jpg" | ".jpeg" => "image/jpeg",
+        ".gif" => "image/gif",
+        ".webp" => "image/webp",
+        ".ico" => "image/x-icon",
+        ".json" => "application/json",
+        ".webmanifest" => "application/manifest+json",
+        ".woff" => "application/font-woff",
+        ".woff2" => "font/woff2",
+        ".ttf" => "application/x-font-ttf",
+        ".txt" => "text/plain",
+        ".map" => "text/plain",
+        ".xml" => "text/xml",
+        _ => return None,
+    })
+}
+
+/// Serves the built web UI from `wwwroot`, with `index.html` for folders, ETag and
+/// Last-Modified (both computed the way ASP.NET's static file middleware does) and 304s.
+async fn static_file(State(state): AppStateRef, method: Method, uri: Uri, headers: HeaderMap) -> Response {
+    if method != Method::GET && method != Method::HEAD {
+        return bare(StatusCode::NOT_FOUND);
+    }
+    let path = percent_encoding::percent_decode_str(uri.path())
+        .decode_utf8_lossy()
+        .into_owned();
+    if path
+        .split('/')
+        .any(|s| s == ".." || s.starts_with('.') && !s.is_empty() && s != ".well-known")
+        || path.contains('\\')
+        || path.contains('\0')
+    {
+        return bare(StatusCode::NOT_FOUND);
+    }
+    let mut full = format!("{}{}", state.wwwroot.trim_end_matches('/'), path);
+    if std::path::Path::new(&full).is_dir() {
+        if !path.ends_with('/') {
+            // ASP.NET redirects a folder without its trailing slash.
+            let mut r = bare(StatusCode::MOVED_PERMANENTLY);
+            let q = uri.query().map(|q| format!("?{q}")).unwrap_or_default();
+            if let Ok(v) = HeaderValue::from_str(&format!("{path}/{q}")) {
+                r.headers_mut().insert(header::LOCATION, v);
+            }
+            return r;
+        }
+        full = format!("{full}index.html");
+    }
+    let Some(content_type) = static_content_type(&full) else {
+        return bare(StatusCode::NOT_FOUND);
+    };
+    let Ok(meta) = tokio::fs::metadata(&full).await else {
+        return bare(StatusCode::NOT_FOUND);
+    };
+    if !meta.is_file() {
+        return bare(StatusCode::NOT_FOUND);
+    }
+    let len = meta.len();
+    let modified = meta.modified().ok().map(|m| {
+        // Whole seconds, as HTTP dates have no finer resolution.
+        let secs = m
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        std::time::UNIX_EPOCH + std::time::Duration::from_secs(secs)
+    });
+    let etag = modified.map(|m| {
+        // DateTimeOffset.ToFileTime(): 100 ns ticks since 1601, XOR the length, in hex.
+        let unix = m
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0) as i64;
+        let file_time = (unix + 11_644_473_600) * 10_000_000;
+        format!("\"{:x}\"", file_time ^ len as i64)
+    });
+
+    let not_modified = match (headers.get(header::IF_NONE_MATCH).and_then(|v| v.to_str().ok()), &etag) {
+        (Some(inm), Some(e)) => inm.split(',').any(|t| t.trim() == e || t.trim() == "*"),
+        _ => match (
+            headers
+                .get(header::IF_MODIFIED_SINCE)
+                .and_then(|v| v.to_str().ok())
+                .and_then(|v| httpdate::parse_http_date(v).ok()),
+            modified,
+        ) {
+            (Some(since), Some(m)) => m <= since,
+            _ => false,
+        },
+    };
+    if not_modified {
+        let mut r = bare(StatusCode::NOT_MODIFIED);
+        let h = r.headers_mut();
+        file_headers(h, content_type, None, modified, etag);
+        h.remove(header::CONTENT_TYPE);
+        return r;
+    }
+    let body = if method == Method::HEAD {
+        Body::empty()
+    } else {
+        match tokio::fs::File::open(&full).await {
+            Ok(f) => Body::from_stream(tokio_util::io::ReaderStream::with_capacity(f, 64 * 1024)),
+            Err(_) => return bare(StatusCode::NOT_FOUND),
+        }
+    };
+    let mut r = Response::new(body);
+    let h = r.headers_mut();
+    file_headers(h, content_type, None, modified, etag);
+    h.insert(header::CONTENT_LENGTH, HeaderValue::from(len));
+    r
+}
+
 async fn library_file(State(state): AppStateRef, uri: Uri, headers: HeaderMap) -> Response {
     let Some(full) = state.library.resolve_file(path_param(&uri).as_deref()) else {
         return error(StatusCode::NOT_FOUND, "No such file.");
     };
-    send_file(&full, library::content_type_for(&full), netpath::file_name(&full), &headers, true).await
+    send_file(
+        &full,
+        library::content_type_for(&full),
+        netpath::file_name(&full),
+        &headers,
+        true,
+    )
+    .await
 }
 
 async fn library_schedule(State(state): AppStateRef, uri: Uri, headers: HeaderMap, body: Bytes) -> Response {
@@ -419,13 +606,18 @@ async fn library_schedule(State(state): AppStateRef, uri: Uri, headers: HeaderMa
             _ => return bare(StatusCode::BAD_REQUEST),
         }
     };
-    let Some(days) = days else { return error(StatusCode::BAD_REQUEST, "Empty request.") };
+    let Some(days) = days else {
+        return error(StatusCode::BAD_REQUEST, "Empty request.");
+    };
     let path = path_param(&uri);
     let Some(mut meta) = state.library.read_meta(path.as_deref()) else {
         return error(StatusCode::BAD_REQUEST, "No recheck data found for that folder.");
     };
     if days != 0 && days != 7 && days != 30 {
-        return error(StatusCode::BAD_REQUEST, "intervalDays must be 0 (off), 7 (weekly) or 30 (monthly).");
+        return error(
+            StatusCode::BAD_REQUEST,
+            "intervalDays must be 0 (off), 7 (weekly) or 30 (monthly).",
+        );
     }
     meta.recheck_interval_days = days;
     // Reset so the next sweep does not think it is overdue straight away.
@@ -442,7 +634,11 @@ async fn library_merge(State(state): AppStateRef, uri: Uri) -> Response {
     let Some(meta) = state.library.read_meta(q.get("path").map(String::as_str)) else {
         return error(StatusCode::BAD_REQUEST, "No download data found for that folder.");
     };
-    let format = if q.get("format").map(String::as_str) == Some("merged-pdf") { "merged-pdf" } else { "merged-cbz" };
+    let format = if q.get("format").map(String::as_str) == Some("merged-pdf") {
+        "merged-pdf"
+    } else {
+        "merged-cbz"
+    };
     submit_response(state.queue.submit(JobRequest {
         urls: vec![meta.url],
         format: Some(format.into()),
@@ -486,7 +682,11 @@ async fn library_repack(State(state): AppStateRef, uri: Uri, headers: HeaderMap)
         return error(StatusCode::NOT_FOUND, "Folder not found.");
     }
     let pdf = q.get("format").is_some_and(|f| f.eq_ignore_ascii_case("pdf"));
-    let (ext, content_type) = if pdf { (".pdf", "application/pdf") } else { (".cbz", "application/vnd.comicbook+zip") };
+    let (ext, content_type) = if pdf {
+        (".pdf", "application/pdf")
+    } else {
+        (".cbz", "application/vnd.comicbook+zip")
+    };
     let folder_name = netpath::file_name(full.trim_end_matches('/')).to_string();
 
     // A merged book saved earlier sits here under the comic's name; leave it out.
@@ -497,7 +697,13 @@ async fn library_repack(State(state): AppStateRef, uri: Uri, headers: HeaderMap)
             .flatten()
             .filter(|e| std::fs::metadata(e.path()).map(|m| !m.is_dir()).unwrap_or(false))
             .map(|e| e.file_name().to_string_lossy().into_owned())
-            .filter(|n| if case_sensitive { n.ends_with(".cbz") } else { n.to_lowercase().ends_with(".cbz") })
+            .filter(|n| {
+                if case_sensitive {
+                    n.ends_with(".cbz")
+                } else {
+                    n.to_lowercase().ends_with(".cbz")
+                }
+            })
             .filter(|n| n.to_lowercase() != own_book)
             .map(|n| netpath::combine(&full, &n))
             .collect(),
@@ -513,7 +719,10 @@ async fn library_repack(State(state): AppStateRef, uri: Uri, headers: HeaderMap)
     if std::fs::create_dir_all(&scratch_dir).is_err() {
         return bare(StatusCode::INTERNAL_SERVER_ERROR);
     }
-    let temp = TempFile(netpath::combine(&scratch_dir, &format!("kea-{}{ext}", Uuid::new_v4().simple())));
+    let temp = TempFile(netpath::combine(
+        &scratch_dir,
+        &format!("kea-{}{ext}", Uuid::new_v4().simple()),
+    ));
     let temp_path = temp.0.clone();
     let built = tokio::task::spawn_blocking(move || -> Result<(), kea_core::Error> {
         let file = std::fs::File::create(&temp_path)?;
@@ -575,9 +784,8 @@ pub fn router(state: Arc<AppState>, wwwroot: &str) -> Router {
         .route("/api/health", get(health))
         .route("/api/{*rest}", axum::routing::any(api_not_found));
 
-    let statics = ServeDir::new(wwwroot).append_index_html_on_directories(true);
-    api.fallback_service(statics)
+    let _ = wwwroot;
+    api.fallback(static_file)
         .layer(middleware::from_fn_with_state(state.clone(), guard))
         .with_state(state)
 }
-

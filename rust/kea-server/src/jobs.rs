@@ -73,7 +73,11 @@ pub enum BodyError {
 }
 
 fn int_from(v: &Value, path: &str) -> Result<i32, BodyError> {
-    let bad = || BodyError::Invalid(format!("The JSON value could not be converted to System.Int32. Path: $.{path}"));
+    let bad = || {
+        BodyError::Invalid(format!(
+            "The JSON value could not be converted to System.Int32. Path: $.{path}"
+        ))
+    };
     match v {
         Value::Number(n) => n.as_i64().and_then(|i| i32::try_from(i).ok()).ok_or_else(bad),
         // The web defaults also read numbers written as strings.
@@ -90,14 +94,21 @@ impl JobRequest {
         let obj = match v {
             Value::Null => return Ok(None),
             Value::Object(o) => o,
-            _ => return Err(BodyError::Invalid("The JSON value could not be converted to Kea.Web.Jobs.JobRequest. Path: $".into())),
+            _ => {
+                return Err(BodyError::Invalid(
+                    "The JSON value could not be converted to Kea.Web.Jobs.JobRequest. Path: $".into(),
+                ))
+            }
         };
         let mut r = JobRequest::default();
         for (k, v) in &obj {
             let key = k.to_lowercase();
             let bool_of = |v: &Value| {
-                v.as_bool()
-                    .ok_or_else(|| BodyError::Invalid(format!("The JSON value could not be converted to System.Boolean. Path: $.{k}")))
+                v.as_bool().ok_or_else(|| {
+                    BodyError::Invalid(format!(
+                        "The JSON value could not be converted to System.Boolean. Path: $.{k}"
+                    ))
+                })
             };
             match key.as_str() {
                 "urls" => match v {
@@ -290,7 +301,11 @@ impl JobRecord {
             })
             .collect();
         let (ok, bad) = (report.succeeded(), report.failed());
-        s.status = if bad == 0 { JobStatus::Completed } else { JobStatus::Failed };
+        s.status = if bad == 0 {
+            JobStatus::Completed
+        } else {
+            JobStatus::Failed
+        };
         s.status_text = if bad == 0 {
             format!("done, {ok} chapter(s) saved")
         } else {
@@ -321,7 +336,10 @@ impl JobRecord {
         let chapters: Vec<ChapterOutcome> = s
             .chapters
             .iter()
-            .map(|c| ChapterOutcome { file: to_relative(c.file.as_deref(), root), ..c.clone() })
+            .map(|c| ChapterOutcome {
+                file: to_relative(c.file.as_deref(), root),
+                ..c.clone()
+            })
             .collect();
         JobView {
             id: self.id.to_string(),
@@ -344,7 +362,13 @@ impl JobRecord {
 
     /// Rebuilds a saved job. Finished ones come back as history; one that was waiting or
     /// running when the server stopped comes back queued, to run again.
-    fn restore(saved: PersistedJob, jobs: Vec<SeriesJob>, options: DownloadOptions, format: SaveFormat, root: &str) -> Self {
+    fn restore(
+        saved: PersistedJob,
+        jobs: Vec<SeriesJob>,
+        options: DownloadOptions,
+        format: SaveFormat,
+        root: &str,
+    ) -> Self {
         let v = saved.view;
         let interrupted = v.status.is_active();
         let mut r = JobRecord::new(jobs, options, format, saved.request);
@@ -355,7 +379,11 @@ impl JobRecord {
         {
             let mut s = r.lock();
             s.status = if interrupted { JobStatus::Queued } else { v.status };
-            s.status_text = if interrupted { "queued again after a restart".into() } else { v.status_text };
+            s.status_text = if interrupted {
+                "queued again after a restart".into()
+            } else {
+                v.status_text
+            };
             s.progress = if interrupted { 0.0 } else { v.progress };
             s.started_at = if interrupted { None } else { v.started_at };
             s.finished_at = v.finished_at;
@@ -397,14 +425,20 @@ impl JobStore {
             Ok(t) => t,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Vec::new(),
             Err(e) => {
-                tracing::error!("Could not read the saved job list at {}; starting empty: {e}", self.path);
+                tracing::error!(
+                    "Could not read the saved job list at {}; starting empty: {e}",
+                    self.path
+                );
                 return Vec::new();
             }
         };
         match serde_json::from_slice::<Option<Vec<PersistedJob>>>(&text) {
             Ok(list) => list.unwrap_or_default(),
             Err(e) => {
-                tracing::error!("Could not read the saved job list at {}; starting empty: {e}", self.path);
+                tracing::error!(
+                    "Could not read the saved job list at {}; starting empty: {e}",
+                    self.path
+                );
                 Vec::new()
             }
         }
@@ -498,7 +532,9 @@ impl JobQueue {
         saved.sort_by_key(|j| j.view.created_at);
         let mut to_run = Vec::new();
         for job in saved {
-            let Some(format) = SaveFormat::parse(job.request.format.as_deref()) else { continue };
+            let Some(format) = SaveFormat::parse(job.request.format.as_deref()) else {
+                continue;
+            };
             let series: Vec<SeriesJob> = job
                 .request
                 .urls
@@ -528,7 +564,10 @@ impl JobQueue {
         records.sort_by_key(|r| r.created_at);
         let list: Vec<PersistedJob> = records
             .iter()
-            .map(|r| PersistedJob { request: r.request.clone(), view: r.view(self.root()) })
+            .map(|r| PersistedJob {
+                request: r.request.clone(),
+                view: r.view(self.root()),
+            })
             .collect();
         self.store.save(&list);
     }
@@ -586,12 +625,17 @@ impl JobQueue {
         self.map().insert(record.id, record.clone());
         if self.pending_tx.try_send(record.id).is_err() {
             self.map().remove(&record.id);
-            return Err(SubmitError::Full("The queue is full. Try again once something finishes.".into()));
+            return Err(SubmitError::Full(
+                "The queue is full. Try again once something finishes.".into(),
+            ));
         }
         self.trim();
         self.save();
         let view = record.view(self.root());
-        let _ = self.events.send(JobEvent { kind: "created", job: view.clone() });
+        let _ = self.events.send(JobEvent {
+            kind: "created",
+            job: view.clone(),
+        });
         Ok(view)
     }
 
@@ -608,7 +652,9 @@ impl JobQueue {
 
     /// Asks a queued or running job to stop.
     pub fn cancel(&self, id: Uuid) -> bool {
-        let Some(record) = self.map().get(&id).cloned() else { return false };
+        let Some(record) = self.map().get(&id).cloned() else {
+            return false;
+        };
         if !record.status().is_active() {
             return false;
         }
@@ -627,12 +673,18 @@ impl JobQueue {
         };
         let Some(record) = record else { return false };
         self.save();
-        let _ = self.events.send(JobEvent { kind: "removed", job: record.view(self.root()) });
+        let _ = self.events.send(JobEvent {
+            kind: "removed",
+            job: record.view(self.root()),
+        });
         true
     }
 
     fn publish(&self, kind: &'static str, record: &JobRecord) {
-        let _ = self.events.send(JobEvent { kind, job: record.view(self.root()) });
+        let _ = self.events.send(JobEvent {
+            kind,
+            job: record.view(self.root()),
+        });
         if kind != "progress" {
             self.save();
             return;
@@ -683,7 +735,9 @@ impl JobQueue {
                     id = rx.recv() => match id { Some(id) => id, None => return },
                 }
             };
-            let Some(record) = self.map().get(&id).cloned() else { continue };
+            let Some(record) = self.map().get(&id).cloned() else {
+                continue;
+            };
             self.run(&record, &downloader, &stopping).await;
         }
     }
@@ -723,7 +777,9 @@ impl JobQueue {
             })
         };
 
-        let outcome = downloader.download(&record.jobs, &record.options, progress, &token).await;
+        let outcome = downloader
+            .download(&record.jobs, &record.options, progress, &token)
+            .await;
         token.cancel();
         let _ = watch.await;
         match outcome {
@@ -844,14 +900,23 @@ mod tests {
         assert!(r.chapter_folders);
         assert_eq!(r.format.as_deref(), Some("pdf"));
         assert_eq!(JobRequest::from_body(b"null").unwrap(), None);
-        assert!(matches!(JobRequest::from_body(br#"{"start":1.5}"#), Err(BodyError::Invalid(_))));
-        assert!(matches!(JobRequest::from_body(br#"{"urls":null}"#), Err(BodyError::NullUrls)));
+        assert!(matches!(
+            JobRequest::from_body(br#"{"start":1.5}"#),
+            Err(BodyError::Invalid(_))
+        ));
+        assert!(matches!(
+            JobRequest::from_body(br#"{"urls":null}"#),
+            Err(BodyError::NullUrls)
+        ));
         assert!(matches!(JobRequest::from_body(b""), Err(BodyError::Invalid(_))));
     }
 
     #[test]
     fn the_saved_request_omits_nulls() {
-        let r = JobRequest { urls: vec!["u".into()], ..Default::default() };
+        let r = JobRequest {
+            urls: vec!["u".into()],
+            ..Default::default()
+        };
         assert_eq!(
             String::from_utf8(json::to_vec(&r)).unwrap(),
             r#"{"urls":["u"],"format":"pdf","start":1,"comicFolders":true,"chapterFolders":true}"#

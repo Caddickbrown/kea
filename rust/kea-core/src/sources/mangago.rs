@@ -79,7 +79,9 @@ fn re(cell: &'static OnceLock<Regex>, pattern: &str) -> &'static Regex {
 pub fn unpack_script(js: &str) -> String {
     static PACKED: OnceLock<Regex> = OnceLock::new();
     let packed = re(&PACKED, r#"\(null,\s*"([0-9a-zA-Z]{200,})""#);
-    let Some(m) = packed.captures(js) else { return js.to_string() };
+    let Some(m) = packed.captures(js) else {
+        return js.to_string();
+    };
     m[1].split(|c: char| c.is_ascii_alphabetic())
         .filter(|s| !s.is_empty())
         .filter_map(|n| n.parse::<u32>().ok().and_then(char::from_u32))
@@ -127,7 +129,12 @@ pub fn parse_script(js: &str) -> ScriptKeys {
     let mut out = ScriptKeys::default();
     let mut pending_key: Option<Vec<u8>> = None;
     let mut pairs = Vec::new();
-    for c in re(&KEYIV, r#"var\s+(key|iv)\s*=\s*CryptoJS\.enc\.Hex\.parse\("([0-9a-fA-F]{32})"\)"#).captures_iter(js) {
+    for c in re(
+        &KEYIV,
+        r#"var\s+(key|iv)\s*=\s*CryptoJS\.enc\.Hex\.parse\("([0-9a-fA-F]{32})"\)"#,
+    )
+    .captures_iter(js)
+    {
         match (&c[1], pending_key.take()) {
             ("key", _) => pending_key = Some(hex(&c[2])),
             (_, Some(k)) => pairs.push((k, hex(&c[2]))),
@@ -142,12 +149,19 @@ pub fn parse_script(js: &str) -> ScriptKeys {
     if let Some(c) = re(&GRID, r"widthnum\s*=\s*heightnum\s*=\s*(\d+)").captures(js) {
         out.grid = c[1].parse().unwrap_or(FALLBACK_GRID);
     }
-    out.default_tiles = re(&DEFAULT, r#"var key = "([0-9a]+)";"#).captures(js).map(|c| c[1].to_string());
+    out.default_tiles = re(&DEFAULT, r#"var key = "([0-9a]+)";"#)
+        .captures(js)
+        .map(|c| c[1].to_string());
     for c in re(&IMGKEYS, r#"_imgkeys_\["([0-9a-f]{32})"\]="([0-9a]+)""#).captures_iter(js) {
         out.tile_keys.push((c[1].to_string(), c[2].to_string()));
     }
     // Two markers whose keys are themselves "un-ordered" before use; they override the rest.
-    if let Some(c) = re(&SPECIAL, r#"img\.src\.indexOf\("([0-9a-f]{32})"\)>0\?"([0-9a]+)":"([0-9a]+)""#).captures(js) {
+    if let Some(c) = re(
+        &SPECIAL,
+        r#"img\.src\.indexOf\("([0-9a-f]{32})"\)>0\?"([0-9a]+)":"([0-9a]+)""#,
+    )
+    .captures(js)
+    {
         let first = c[1].to_string();
         let (yes, no) = (dorder(&c[2]), dorder(&c[3]));
         out.tile_keys.push((first, yes));
@@ -185,8 +199,8 @@ fn decrypt_with(encoded: &str, key: &[u8], iv: &[u8]) -> Result<Vec<String>, Err
     if data.is_empty() || data.len() % 16 != 0 {
         return Err(Error::msg("The chapter's image list has an unexpected length."));
     }
-    let dec = Dec::new_from_slices(key, iv)
-        .map_err(|_| Error::msg("The site's image key has an unexpected length."))?;
+    let dec =
+        Dec::new_from_slices(key, iv).map_err(|_| Error::msg("The site's image key has an unexpected length."))?;
     let plain = dec
         .decrypt_padded_mut::<NoPadding>(&mut data)
         .map_err(|_| Error::msg("Could not decrypt the chapter's image list."))?;
@@ -263,7 +277,11 @@ pub fn descramble(img: &image::RgbImage, spec: &str) -> Result<image::RgbImage, 
 pub fn parse_chapter_list(html: &str, page_url: &str) -> Vec<(String, String)> {
     let doc = Html::parse_document(html);
     let mut out = Vec::new();
-    for css in ["table#chapter_table a.chico", "table#raws_table a.chico", "table.uk-table a.chico"] {
+    for css in [
+        "table#chapter_table a.chico",
+        "table#raws_table a.chico",
+        "table.uk-table a.chico",
+    ] {
         let sel = Selector::parse(css).expect("valid selector");
         for a in doc.select(&sel) {
             let Some(href) = a.value().attr("href") else { continue };
@@ -287,7 +305,10 @@ fn chapter_number(title: &str) -> Option<f64> {
 
 fn page_headers(referer: Option<&str>) -> Vec<(&'static str, String)> {
     let mut h = vec![
-        ("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8".to_string()),
+        (
+            "Accept",
+            "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8".to_string(),
+        ),
         ("Accept-Language", "en-US,en;q=0.9".to_string()),
     ];
     if let Some(r) = referer {
@@ -310,7 +331,9 @@ pub fn parse_chapter_page(html: &str, page_url: &str) -> ChapterPage {
     let imgsrcs = re(&IMGSRCS, r#"var\s+imgsrcs\s*=\s*['"]([A-Za-z0-9+/=]+)['"]"#)
         .captures(html)
         .map(|c| c[1].to_string());
-    let total_pages = re(&TOTAL, r"total_pages\s*=\s*(\d+)").captures(html).and_then(|c| c[1].parse().ok());
+    let total_pages = re(&TOTAL, r"total_pages\s*=\s*(\d+)")
+        .captures(html)
+        .and_then(|c| c[1].parse().ok());
     let doc = Html::parse_document(html);
     let script = doc
         .select(&Selector::parse("script[src*='chapter.js']").expect("valid selector"))
@@ -322,7 +345,12 @@ pub fn parse_chapter_page(html: &str, page_url: &str) -> ChapterPage {
         .next()
         .and_then(|i| i.value().attr("value"))
         .map(str::to_string);
-    ChapterPage { imgsrcs, script, page_template, total_pages }
+    ChapterPage {
+        imgsrcs,
+        script,
+        page_template,
+        total_pages,
+    }
 }
 
 impl Mangago {
@@ -351,7 +379,9 @@ impl Mangago {
     }
 
     async fn script_keys(&self, script_url: Option<&str>) -> ScriptKeys {
-        let Some(url) = script_url else { return ScriptKeys::default() };
+        let Some(url) = script_url else {
+            return ScriptKeys::default();
+        };
         if let Some(k) = self.keys.lock().await.get(url) {
             return k.clone();
         }
@@ -371,7 +401,10 @@ impl Source for Mangago {
     }
 
     fn matches(&self, url: &Url) -> bool {
-        matches!(host(url).as_str(), "www.mangago.me" | "mangago.me" | "www.mangago.zone" | "mangago.zone")
+        matches!(
+            host(url).as_str(),
+            "www.mangago.me" | "mangago.me" | "www.mangago.zone" | "mangago.zone"
+        )
     }
 
     fn parse(&self, url: &Url) -> Result<Series, String> {
@@ -383,12 +416,18 @@ impl Source for Mangago {
                 name: slug.to_string(),
                 url: format!("{BASE}/read-manga/{slug}/"),
             }),
-            _ => Err("not a mangago.me comic link \u{2014} use the comic's page, the one with /read-manga/ in the address".into()),
+            _ => Err(
+                "not a mangago.me comic link \u{2014} use the comic's page, the one with /read-manga/ in the address"
+                    .into(),
+            ),
         }
     }
 
     async fn chapters(&self, _http: &Http, series: &Series, progress: ProgressFn<'_>) -> Result<Vec<Chapter>, Error> {
-        progress(DownloadProgress::new(format!("reading the chapter list of {}", series.name), None));
+        progress(DownloadProgress::new(
+            format!("reading the chapter list of {}", series.name),
+            None,
+        ));
         let html = self.polite_get(&series.url, None).await?;
         let mut rows = parse_chapter_list(&html, &series.url);
         if rows.is_empty() {
@@ -403,7 +442,11 @@ impl Source for Mangago {
         Ok(rows
             .into_iter()
             .filter(|(_, link)| seen.insert(link.clone()))
-            .map(|(title, link)| Chapter { number: chapter_number(&title), name: title, url: link })
+            .map(|(title, link)| Chapter {
+                number: chapter_number(&title),
+                name: title,
+                url: link,
+            })
             .collect())
     }
 
@@ -411,7 +454,10 @@ impl Source for Mangago {
         let html = self.polite_get(&chapter.url, None).await?;
         let page = parse_chapter_page(&html, &chapter.url);
         let encoded = page.imgsrcs.ok_or_else(|| {
-            Error::msg(format!("No images found in chapter '{}' ({}).", chapter.name, chapter.url))
+            Error::msg(format!(
+                "No images found in chapter '{}' ({}).",
+                chapter.name, chapter.url
+            ))
         })?;
         let keys = self.script_keys(page.script.as_deref()).await;
         let mut list = decrypt_list(&encoded, &keys)?;
@@ -425,12 +471,16 @@ impl Source for Mangago {
         let mut tries = 0;
         while let Some(missing) = list.iter().position(String::is_empty) {
             tries += 1;
-            let Some(template) = page.page_template.as_deref() else { break };
+            let Some(template) = page.page_template.as_deref() else {
+                break;
+            };
             if tries > 20 {
                 break;
             }
             let path = template.replace("{page}", &(missing + 1).to_string());
-            let Some(url) = absolute(&chapter.url, &path) else { break };
+            let Some(url) = absolute(&chapter.url, &path) else {
+                break;
+            };
             let more_html = self.polite_get(&url, Some(&chapter.url)).await?;
             let more = parse_chapter_page(&more_html, &url);
             let Some(enc) = more.imgsrcs else { break };
@@ -456,7 +506,10 @@ impl Source for Mangago {
             .into_iter()
             .map(|u| {
                 let extra = tile_key_for(&u, &keys);
-                PageImage { url: fix_name(&u), extra }
+                PageImage {
+                    url: fix_name(&u),
+                    extra,
+                }
             })
             .collect())
     }

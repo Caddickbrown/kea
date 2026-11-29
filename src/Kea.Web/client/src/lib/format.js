@@ -34,7 +34,7 @@ export function jobFolder(job) {
   return first && first.file.includes('/') ? first.file.slice(0, first.file.lastIndexOf('/')) : '';
 }
 
-/** Reads a pasted line as a Webtoons comic link. Advisory only: the server decides in the end. */
+/** Reads a pasted line as a comic link. Advisory only: the server decides in the end. */
 export function parseLink(raw) {
   const text = raw.trim();
   if (!text) return null;
@@ -42,15 +42,29 @@ export function parseLink(raw) {
   let url;
   try { url = new URL(text); } catch { return { raw: text, ok: false, reason: 'That is not a link.' }; }
 
-  if (!/(^|\.)webtoons\.com$/i.test(url.hostname)) return { raw: text, ok: false, reason: 'Only webtoons.com links work.' };
+  const host = url.hostname.toLowerCase();
+  const parts = url.pathname.split('/').filter(Boolean);
+  const pretty = (slug) => slug.replace(/[-_]/g, ' ').replace(/^./, (c) => c.toUpperCase());
+
+  if (/(^|\.)mangago\.(me|zone)$/.test(host)) {
+    if (parts[0] !== 'read-manga' || !parts[1]) return { raw: text, ok: false, reason: 'Use the comic\u2019s page, the one with /read-manga/ in the address.' };
+    return { raw: text, ok: true, key: `mangago:${parts[1]}`, name: pretty(parts[1]), label: 'Mangago' };
+  }
+
+  if (/(^|\.)mangadex\.org$/.test(host)) {
+    const id = parts[0] === 'title' ? parts[1] : '';
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id || '')) return { raw: text, ok: false, reason: 'Use the comic\u2019s page, the one with /title/ in the address.' };
+    return { raw: text, ok: true, key: `mangadex:${id.toLowerCase()}`, name: parts[2] ? pretty(parts[2]) : 'MangaDex comic', label: 'MangaDex' };
+  }
+
+  if (!/(^|\.)webtoons\.com$/i.test(host)) return { raw: text, ok: false, reason: 'Only webtoons.com, mangago.me and mangadex.org links work.' };
   if (/\/viewer/i.test(url.pathname)) return { raw: text, ok: false, reason: 'That is one episode. Use the comic\u2019s list page.' };
 
   const titleNo = url.searchParams.get('title_no');
   if (!titleNo || !/^\d+$/.test(titleNo)) return { raw: text, ok: false, reason: 'The link has no title_no. Open the comic\u2019s list page.' };
 
-  const parts = url.pathname.split('/').filter(Boolean);
   const slug = parts.length >= 2 ? parts[parts.length - 2] : '';
   const name = slug ? slug.replace(/-/g, ' ').replace(/^./, (c) => c.toUpperCase()) : `Title ${titleNo}`;
 
-  return { raw: text, ok: true, titleNo, name };
+  return { raw: text, ok: true, titleNo, name, key: `webtoons:${titleNo}`, label: `title ${titleNo}` };
 }
