@@ -53,21 +53,7 @@ fn send_error(e: reqwest::Error) -> Error {
 
 impl Http {
     pub fn new() -> Self {
-        Self::build(false)
-    }
-
-    /// A client that only speaks HTTP/1.1. Some sites' bot checks refuse HTTP/2 clients that
-    /// do not look exactly like a browser, but let HTTP/1.1 through.
-    pub fn http1_only() -> Self {
-        Self::build(true)
-    }
-
-    fn build(http1: bool) -> Self {
-        let mut builder = reqwest::Client::builder();
-        if http1 {
-            builder = builder.http1_only();
-        }
-        let client = builder
+        let client = reqwest::Client::builder()
             .user_agent(USER_AGENT)
             .timeout(Duration::from_secs(100))
             .pool_idle_timeout(Duration::from_secs(90))

@@ -5,7 +5,8 @@
 //! which is wrapped in a char-code packer; it is fetched and unpacked at run time, with the
 //! last known values as a fallback. Some images (`cspiclink` URLs) are cut into a 9 x 9 grid and
 //! shuffled; the per-image tile order also comes from `chapter.js`, and [`descramble`] puts the
-//! tiles back. The site's bot check refuses HTTP/2 from non-browsers, so pages go over HTTP/1.1.
+//! tiles back. If the site's bot check refuses a request, Kea reports that and stops;
+//! it does not try to get round it.
 
 use std::collections::HashMap;
 use std::sync::OnceLock;
@@ -355,7 +356,7 @@ pub fn parse_chapter_page(html: &str, page_url: &str) -> ChapterPage {
 
 impl Mangago {
     fn client(&self) -> &Http {
-        self.http.get_or_init(Http::http1_only)
+        self.http.get_or_init(Http::new)
     }
 
     async fn polite_get(&self, url: &str, referer: Option<&str>) -> Result<String, Error> {
