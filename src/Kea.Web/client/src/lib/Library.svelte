@@ -43,11 +43,46 @@
     !e.isDirectory && /\.cbz$/i.test(e.name) && e.name.toLowerCase() !== `${listing.breadcrumbs.at(-1)?.name}.cbz`.toLowerCase()).length);
   const intervals = [[0, 'Never'], [1, 'Every day'], [7, 'Every week'], [30, 'Every month']];
 
-  async function recheck() {
+  async function recheck(path = listing.path, name = '') {
     try {
-      await api(`/api/library/recheck?path=${encodeURIComponent(listing.path)}`, { method: 'POST' });
-      notify('Looking for new chapters. It is in the queue.');
+      await api(`/api/library/recheck?path=${encodeURIComponent(path)}`, { method: 'POST' });
+      notify(name ? `Checking ${name} for new chapters. It is in the queue.` : 'Looking for new chapters. It is in the queue.');
     } catch (e) { notify(e.message, 'error'); }
+  }
+
+  let checkingAll = $state(false);
+  async function recheckAll() {
+    checkingAll = true;
+    try {
+      const r = await api('/api/library/recheck-all', { method: 'POST' });
+      notify(`Checking ${r.queued} comic${r.queued === 1 ? '' : 's'} for new chapters.`);
+      if (r.skipped?.length) notify(`Could not check ${r.skipped.map((x) => x.path).join(', ')}: ${r.skipped[0].error}`, 'error');
+    } catch (e) { notify(e.message, 'error'); }
+    finally { checkingAll = false; }
+  }
+
+  // A comic folder from before Kea kept its link: offer to link it to its page.
+  let link = $state(null);
+  let linkUrl = $state('');
+  let linking = $state(false);
+  $effect(() => {
+    const l = listing;
+    link = null;
+    linkUrl = '';
+    if (!l || l.canRecheck || !l.path || l.path.includes('/')) return;
+    api(`/api/library/link?path=${encodeURIComponent(l.path)}`)
+      .then((p) => { if (listing === l) link = p; })
+      .catch(() => {}); // Not linkable (no chapter files, say): show nothing.
+  });
+
+  async function saveLink(url) {
+    linking = true;
+    try {
+      const r = await api(`/api/library/link?path=${encodeURIComponent(listing.path)}`, { method: 'POST', body: JSON.stringify({ url }) });
+      notify(`Linked. Kea will look for chapters after ${r.lastChapter}.`);
+      await load(listing.path);
+    } catch (e) { notify(e.message, 'error'); }
+    finally { linking = false; }
   }
 
   async function schedule(days) {
@@ -101,6 +136,37 @@
       </div>
     </div>
 
+    {#if listing.path === ''}
+      <section class="book" aria-label="Every comic">
+        <div>
+          <h2>New chapters</h2>
+          <p class="muted">Looks for chapters newer than the ones here, for every comic that knows its page.</p>
+        </div>
+        <button class="btn" disabled={checkingAll} onclick={recheckAll}>Check all for new chapters</button>
+      </section>
+    {/if}
+
+    {#if link}
+      <section class="book" aria-label="Link this comic">
+        <div>
+          <h2>Link it to its page</h2>
+          <p class="muted">Kea does not know where this comic came from, so it cannot look for new chapters.
+            It has {link.chapters} {link.format === 'images' ? 'chapter folders' : `${link.format.toUpperCase()} chapters`}, up to chapter {link.lastChapter}.</p>
+        </div>
+        {#if link.suggestedUrl}
+          <div class="upd">
+            <button class="btn" disabled={linking} onclick={() => saveLink(link.suggestedUrl)}>Use this link</button>
+            <span class="muted link">{link.suggestedUrl}</span>
+          </div>
+        {/if}
+        <form class="upd" onsubmit={(e) => { e.preventDefault(); saveLink(linkUrl); }}>
+          <label class="sr" for="link-url">The comic's page</label>
+          <input id="link-url" class="field grow" type="url" placeholder="Paste the comic's page link" bind:value={linkUrl} />
+          <button class="btn" type="submit" disabled={linking || !linkUrl.trim()}>Link</button>
+        </form>
+      </section>
+    {/if}
+
     {#if cbzCount > 1 || listing.canRecheck}
       <section class="book" aria-label="This comic">
         {#if cbzCount > 1}
@@ -114,7 +180,7 @@
         {/if}
         {#if listing.canRecheck}
           <div class="upd">
-            <button class="btn" onclick={recheck}>Check for new chapters</button>
+            <button class="btn" onclick={() => recheck()}>Check for new chapters</button>
             <label>Check automatically
               <select class="field" value={listing.recheckIntervalDays} onchange={(e) => schedule(e.currentTarget.value)}>
                 {#each intervals as [v, l]}<option value={v}>{l}</option>{/each}
@@ -149,6 +215,7 @@
                 <button class="btn quiet danger" onclick={() => remove(entry)}>Yes, delete</button>
                 <button class="btn quiet" onclick={() => (confirming = '')}>Keep</button>
               {:else}
+                {#if entry.canRecheck}<button class="btn quiet" onclick={() => recheck(entry.path, entry.name)}>Check for new</button>{/if}
                 {#if !entry.isDirectory}<a class="btn quiet" href={href(entry)} download>Download</a>{/if}
                 <button class="btn quiet danger" onclick={() => (confirming = entry.path)}>Delete</button>
               {/if}
@@ -197,6 +264,8 @@
   .upd { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); flex-basis: 100%; }
   .upd label { display: flex; align-items: center; gap: var(--s-2); color: var(--muted); }
   .upd .field { width: auto; }
+  .upd .field.grow { flex: 1 1 16rem; }
+  .link { overflow-wrap: anywhere; font-size: .9375rem; }
 
   @media (min-width: 40rem) {
     .row { grid-template-columns: 1fr auto auto; grid-template-areas: 'name info acts'; }

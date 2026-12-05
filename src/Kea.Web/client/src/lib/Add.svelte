@@ -27,8 +27,8 @@
   const links = $derived.by(() => {
     const seen = new Set();
     return text.split(/\r?\n/).map(parseLink).filter(Boolean).map((link) => {
-      if (link.ok && seen.has(link.titleNo)) return { ...link, ok: false, reason: 'Already listed above.' };
-      if (link.ok) seen.add(link.titleNo);
+      if (link.ok && seen.has(link.key)) return { ...link, ok: false, reason: 'Already listed above.' };
+      if (link.ok) seen.add(link.key);
       return link;
     });
   });
@@ -81,9 +81,10 @@
 </script>
 
 <form class="add" onsubmit={submit}>
-  <h2>Paste a webtoon.</h2>
+  <h2>Paste a comic.</h2>
   <p class="lead muted">
-    Use the comic&rsquo;s chapter list page, the one with <code>title_no</code> in the address. One link per line.
+    From Webtoons, use the comic&rsquo;s chapter list page, the one with <code>title_no</code> in the address.
+    From Mangago or MangaDex, use the comic&rsquo;s own page. One link per line.
   </p>
 
   <label class="sr" for="links">Comic links</label>
@@ -100,7 +101,7 @@
         <li class:bad={!link.ok}>
           {#if link.ok}
             <span class="name">{link.name}</span>
-            <span class="faint num">title {link.titleNo}</span>
+            <span class="faint num">{link.label}</span>
           {:else}
             <span class="name">{link.raw.length > 56 ? link.raw.slice(0, 55) + '\u2026' : link.raw}</span>
             <span class="why">{link.reason}</span>

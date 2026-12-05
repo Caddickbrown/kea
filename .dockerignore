@@ -16,3 +16,7 @@ Kea/
 Kea.sln
 *.user
 *.md
+# Rust build output, and the parity harness's .NET probe
+rust/target/
+rust/parity/dotnet/bin/
+rust/parity/dotnet/obj/

@@ -1,0 +1,14 @@
+[package]
+name = "kea-parity"
+description = "Runs the Rust port over the parity cases (see README.md)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+kea-core = { path = "../kea-core" }
+kea-server = { path = "../kea-server" }
+serde = "1"
+image = { version = "0.25", default-features = false, features = ["png"] }
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }

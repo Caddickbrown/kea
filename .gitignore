@@ -260,3 +260,6 @@ __pycache__/
 # Web UI (Svelte): dependencies and the build that lands in wwwroot
 src/Kea.Web/client/node_modules/
 src/Kea.Web/wwwroot/
+
+# Rust
+rust/target/
