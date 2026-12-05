@@ -1,5 +1,12 @@
 # Kea - a webtoons downloader<img align="right" src="https://user-images.githubusercontent.com/50629201/89736764-12812c80-da6c-11ea-881f-4027922270e6.png" alt="drawing" width="200"/>  
 ###### *with GUI and everything!*  
+> **This fork (Caddickbrown/kea):** what runs at home is the Rust server in [`rust/`](rust/README.md),
+> in Docker on the Pi (image `kea:rust`, web UI on port 8908), since 29 Nov 2026. It downloads from
+> webtoons.com, mangago.me and mangadex.org into a CBZ/PDF library you browse from the same page.
+> The C# desktop, command-line and Kea.Web code below is kept for history and is no longer deployed.
+>
+> Build and test: `cd rust && cargo test --workspace`; image: `docker build -f Dockerfile.rust .`
+
 Kea is an appication for downloading comics from https://www.webtoons.com for personal, offline use.  
   
 >***Note:*** Kea is currently not actively maintained and will stay that way for the foreseeable future. It works fine in most cases but I currently don't have the time to iron out any bugs. I would like to rework the entire project, but that must wait for now. Check out [Advanced-Kea](https://github.com/Anything144/Advanced-Kea) by Anything144 for a bug-fixed version of Kea.

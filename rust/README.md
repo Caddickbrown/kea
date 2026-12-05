@@ -1,7 +1,7 @@
 # Kea in Rust
 
-A port of Kea.Web (and the parts of Kea.Core it uses) to Rust, plus more sites. The C# code
-stays in place until the Rust server has taken over on the Pi.
+A port of Kea.Web (and the parts of Kea.Core it uses) to Rust, plus more sites. The Rust server
+replaced Kea.Web on the Pi on 29 Nov 2026; the C# code stays for history and the parity checks.
 
 - `kea-core`: the sites (`src/sources/`), the shared downloader, file naming, CBZ, PDF and
   stitched-image output.
