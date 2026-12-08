@@ -1,0 +1,33 @@
+# Kea, native on the Pi: a systemd USER unit (no Docker), replacing the `kea` container.
+#   cp deploy/kea.service ~/.config/systemd/user/kea.service
+#   systemctl --user daemon-reload && systemctl --user enable --now kea
+#
+# The same port (8908), library (/home/dcb/kea/library, which the container mounted at /library) and
+# settings as the container. ~/.config/kea/kea.env (mode 600) holds the container's own Kea__* / KEA_*
+# settings, copied without being printed, minus LibraryPath and the URLs (set here). systemd lets an
+# EnvironmentFile override Environment=, so those names must stay out of kea.env.
+#
+# The binary: ~/.local/bin/kea-web (`cargo build --release --locked -p kea-server` in rust/, or a
+# Jetson build). The web UI: ~/.local/share/kea/wwwroot (the Svelte build, `npm run build` in
+# src/Kea.Web/client, which writes src/Kea.Web/wwwroot).
+[Unit]
+Description=Kea (Rust, native): webtoon and manga downloader on :8908
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/kea
+EnvironmentFile=%h/.config/kea/kea.env
+Environment=KEA_LIBRARYPATH=%h/kea/library
+Environment=ASPNETCORE_URLS=http://0.0.0.0:8908
+Environment=KEA_WWWROOT=%h/.local/share/kea/wwwroot
+ExecStart=%h/.local/bin/kea-web
+Restart=on-failure
+RestartSec=5
+# It writes only to the library (CBZs and .kea-state/).
+NoNewPrivileges=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=default.target
