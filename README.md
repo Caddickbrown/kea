@@ -9,8 +9,17 @@
 > Build and test: `cd rust && cargo test --workspace`; binary: `cargo build --release --locked -p kea-server`
 > (`target/release/kea-web`); web UI: `npm ci && npm run build` in `src/Kea.Web/client`. The old image:
 > `docker build -f Dockerfile.rust .`
+>
+> The user unit runs `~/.local/bin/kea-web` and serves the separately built UI from
+> `~/.local/share/kea/wwwroot`; its settings come from `~/.config/kea/kea.env`.
+> Check the installed paths with `systemctl --user cat kea` and probe
+> `http://127.0.0.1:8908/api/health` on the Pi. Before updating, back up the
+> binary and `.kea-state/jobs.json` under the library; that job-state backup
+> does not replace a backup of the downloaded library.
 
-Kea is an appication for downloading comics from https://www.webtoons.com for personal, offline use.  
+## Original upstream instructions (C#; historical)
+
+Kea is an application for downloading comics from https://www.webtoons.com for personal, offline use.  
   
 >***Note:*** Kea is currently not actively maintained and will stay that way for the foreseeable future. It works fine in most cases but I currently don't have the time to iron out any bugs. I would like to rework the entire project, but that must wait for now. Check out [Advanced-Kea](https://github.com/Anything144/Advanced-Kea) by Anything144 for a bug-fixed version of Kea.
 ## How To: Download
