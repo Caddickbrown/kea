@@ -17,7 +17,7 @@
 > binary and `.kea-state/jobs.json` under the library; that job-state backup
 > does not replace a backup of the downloaded library.
 
-## Original upstream instructions (C#; historical)
+## Historical C# instructions
 
 Kea is an application for downloading comics from https://www.webtoons.com for personal, offline use.  
   
