@@ -4,18 +4,9 @@ name: cross-platform build
 # Windows Forms project is not built here: it targets .NET Framework 4.6.1 and
 # only builds on Windows with MSBuild.
 on:
+  # Only a tagged release or a manual run, never every push or PR (Dan, 14 Dec).
   push:
-    paths:
-      - 'src/**'
-      - 'tests/**'
-      - 'Kea.CrossPlatform.sln'
-      - '.github/workflows/crossplatform.yml'
-  pull_request:
-    paths:
-      - 'src/**'
-      - 'tests/**'
-      - 'Kea.CrossPlatform.sln'
-      - '.github/workflows/crossplatform.yml'
+    tags: ['v*']
   workflow_dispatch:
 
 jobs:
